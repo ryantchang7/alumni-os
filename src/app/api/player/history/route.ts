@@ -30,6 +30,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { requireFounder } from '@/lib/auth/guards'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,6 +61,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: 'Sign in first, so we know who to thank and who to ask.' },
       { status: 401 },
+    )
+  }
+
+  // Contributions are capped at 400 rows in the store, so a flood would
+  // push real history out of the queue. Twelve an hour still lets an alum
+  // sit down and send a whole season's worth of names.
+  const { ok: underLimit } = await checkRateLimit(`history:${session.accountId}`, 12, 3600)
+  if (!underLimit) {
+    return NextResponse.json(
+      { error: 'That is a lot at once. Send the rest in an hour and nothing is lost.' },
+      { status: 429 },
     )
   }
 

@@ -46,17 +46,53 @@ export async function GET(req: NextRequest) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 8000)
 
+  // Redirects are followed by hand, two hops at most, with the host
+  // allowlist applied again to every hop.
+  //
+  // 'follow' would have let an allowed CDN hand us any address at all,
+  // including infrastructure only this function can reach, after the
+  // allowlist had already been spent on the first URL. Sidearm really does
+  // bounce through CloudFront, so refusing redirects outright would drop
+  // real thumbnails; re-checking each hop keeps them and closes the hole.
   let upstream: Response
+  let hops = 0
   try {
-    upstream = await fetch(target.toString(), {
-      headers: {
-        'User-Agent': 'PennGolfClubhouse/1.0 (+alumni-os)',
-        Accept: 'image/*',
-      },
-      signal: controller.signal,
-      // No referrer header sent — that's the whole point.
-      redirect: 'follow',
-    })
+    for (;;) {
+      upstream = await fetch(target.toString(), {
+        headers: {
+          'User-Agent': 'PennGolfClubhouse/1.0 (+alumni-os)',
+          Accept: 'image/*',
+        },
+        signal: controller.signal,
+        // No referrer header sent — that's the whole point.
+        redirect: 'manual',
+      })
+
+      if (upstream.status < 300 || upstream.status >= 400) break
+
+      const location = upstream.headers.get('location')
+      if (!location || ++hops > 2) {
+        clearTimeout(timeout)
+        return NextResponse.json({ error: 'Too many redirects' }, { status: 502 })
+      }
+
+      let hop: URL
+      try {
+        hop = new URL(location, target)
+      } catch {
+        clearTimeout(timeout)
+        return NextResponse.json({ error: 'Bad redirect' }, { status: 502 })
+      }
+      if (hop.protocol !== 'https:' && hop.protocol !== 'http:') {
+        clearTimeout(timeout)
+        return NextResponse.json({ error: 'Bad protocol' }, { status: 403 })
+      }
+      if (!isAllowedHost(hop.hostname)) {
+        clearTimeout(timeout)
+        return NextResponse.json({ error: 'Redirect host not allowed' }, { status: 403 })
+      }
+      target = hop
+    }
   } catch {
     clearTimeout(timeout)
     return NextResponse.json({ error: 'Upstream fetch failed' }, { status: 502 })

@@ -23,6 +23,7 @@
 
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { requireFounder } from '@/lib/auth/guards'
 import { getMemberById } from '@/lib/member-book/data'
 import { isPublicMember } from '@/lib/member-book/helpers'
@@ -127,6 +128,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: 'Claim your card first, so we know who is telling us.' },
       { status: 401 },
+    )
+  }
+
+  // Each of these pages every founder. Three an hour is more than any
+  // real member needs and it keeps one angry account from using the
+  // founders' notifications as a megaphone. Keyed to the account, not the
+  // IP: this side of the wall everyone is signed in.
+  const { ok: underLimit } = await checkRateLimit(`memorial:${session.accountId}`, 3, 3600)
+  if (!underLimit) {
+    return NextResponse.json(
+      { error: 'That is a few in a row. Give us an hour to read the first ones.' },
+      { status: 429 },
     )
   }
 
