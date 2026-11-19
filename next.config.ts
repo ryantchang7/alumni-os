@@ -1,6 +1,55 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+/**
+ * Content Security Policy.
+ *
+ * `script-src` has to carry 'unsafe-inline' because the App Router inlines
+ * its own hydration and streaming payloads, and the alternative is a nonce,
+ * which means every response goes through src/proxy.ts. That file's matcher
+ * is deliberately pinned to /builder and /internal, so widening it to every
+ * route to serve a nonce would put the edge in front of the Stripe webhook,
+ * the cron routes and the public book. Not worth it here: there is no
+ * dangerouslySetInnerHTML anywhere in src/, so the usual injection sink the
+ * nonce exists to close is not open in the first place.
+ *
+ * What this policy is actually buying, all of which works fine alongside
+ * 'unsafe-inline':
+ *   object-src 'none'     no plugin or embed smuggling
+ *   base-uri 'self'       an injected <base> cannot re-point every
+ *                         relative URL on the page at another origin
+ *   form-action           a form cannot post member data off-origin
+ *   frame-ancestors       clickjacking, and it supersedes X-Frame-Options
+ *                         in anything current (the header stays for old
+ *                         browsers, and says the same thing)
+ *
+ * Hosts are enumerated rather than wildcarded wherever the list is short.
+ * challenges.cloudflare.com is Turnstile, which loads a script and renders
+ * in an iframe (src/components/TurnstileWidget.tsx). Stripe is a redirect
+ * to Checkout rather than an embedded script, but accounts.google.com and
+ * checkout.stripe.com are listed under form-action anyway: if either ever
+ * posts a form instead of redirecting, sign-in or payment would break, and
+ * naming them costs nothing. img-src and connect-src stay broad because
+ * alumni paste image URLs from anywhere and next/image has no
+ * remotePatterns config, so those load straight from the remote host.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.google.com https://checkout.stripe.com",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests',
+].join('; ')
+
 // Cast required: NextConfig types lag behind Next.js 16 turbopack options
 const nextConfig = {
   turbopack: {
@@ -18,6 +67,7 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: [
+          { key: 'Content-Security-Policy', value: CSP },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
