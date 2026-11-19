@@ -286,12 +286,23 @@ function BookHeader({
           it. Saying so here is the only place anyone looking at the roster
           would think to ask, and the people who can fix it are not members
           yet, because they are not in the book to claim. */}
-      <Link
-        href="/club-years"
-        className="mt-2 inline-flex items-center gap-2 text-[12px] sm:text-[12.5px] text-[#c8a84b] hover:text-white transition-colors underline underline-offset-4 decoration-[#c8a84b]/40 hover:decoration-white"
-      >
-        1983 to 1992 is missing, the club years &rarr;
-      </Link>
+      <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-x-5 gap-y-1.5">
+        <Link
+          href="/club-years"
+          className="inline-flex items-center gap-2 text-[12px] sm:text-[12.5px] text-[#c8a84b] hover:text-white transition-colors underline underline-offset-4 decoration-[#c8a84b]/40 hover:decoration-white"
+        >
+          1983 to 1992 is missing, the club years &rarr;
+        </Link>
+        {/* The scope note above names two gaps and until now neither had a
+            door. The club-era decade has that page; the women before 2004
+            had nothing but Ryan's inbox. */}
+        <Link
+          href="/tell-us"
+          className="inline-flex items-center gap-2 text-[12px] sm:text-[12.5px] text-white/70 hover:text-white transition-colors underline underline-offset-4 decoration-white/30 hover:decoration-white"
+        >
+          Were you there? Tell us what we are missing &rarr;
+        </Link>
+      </div>
       <div className="mt-4" data-testid="member-book-stats">
         <HeroPlaque value={members} label="Members" />
         {rangeLabel && (

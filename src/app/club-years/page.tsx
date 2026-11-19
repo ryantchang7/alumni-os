@@ -179,12 +179,22 @@ export default function ClubYearsPage() {
             names above are, and nothing moves into the Member Book until there
             is a record behind it.
           </p>
+          {/* The form first, email second. Every club-era name the book has
+              arrived by email, so the address stays; but an email thread is
+              where the answer sits until somebody remembers to act on it,
+              and the form puts it in a queue that can be read. */}
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <a
-              href={`mailto:${CONTACT}?subject=${encodeURIComponent('Penn Golf, the club years')}`}
+            <Link
+              href="/tell-us?kind=roster"
               className="text-sm font-semibold bg-[#f5f0e8] text-[#0a1628] px-7 py-3 rounded-lg hover:bg-white transition-colors"
             >
               Send a name
+            </Link>
+            <a
+              href={`mailto:${CONTACT}?subject=${encodeURIComponent('Penn Golf, the club years')}`}
+              className="text-white/70 text-[12.5px] hover:text-white transition-colors"
+            >
+              or email it
             </a>
             <span className="text-white/55 text-[12.5px] select-all">{CONTACT}</span>
           </div>
