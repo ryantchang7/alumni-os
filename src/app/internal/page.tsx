@@ -14,6 +14,12 @@ const tools = [
     href: '/internal/claims',
   },
   {
+    label: 'What Alumni Have Told Us',
+    description:
+      'Rosters Penn never printed, photographs, corrections and memorials, sent in by the people who were there.',
+    href: '/internal/history',
+  },
+  {
     label: 'Add a Member',
     description: 'Drop a new alumnus or current player into the roster by hand.',
     href: '/internal/add-member',

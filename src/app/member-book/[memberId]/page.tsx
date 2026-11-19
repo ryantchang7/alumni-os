@@ -30,9 +30,14 @@ import {
   honorsForMember,
   honorSeason,
 } from '@/lib/member-book/member-honors'
+import { resolveMemorial, draftMemorialFor } from '@/lib/member-book/in-memoriam'
+import { getMemorialOverrides, getPendingMemorials } from '@/lib/store/memorials'
 import RosterYearsFix from '@/components/RosterYearsFix'
 import TeamCaptainFix from '@/components/TeamCaptainFix'
 import TeamCaptainReview from '@/components/TeamCaptainReview'
+import MemorialPanel, { memorialLine } from '@/components/MemorialPanel'
+import MemorialReview from '@/components/MemorialReview'
+import MemorialTell from '@/components/MemorialTell'
 import type { TeamMembership, PersonEnrichment } from '@/lib/store/types'
 import { getBadgesForAccount, FOUNDER_EMAILS, type BadgeId } from '@/lib/badges'
 import MemberBadges from '@/components/MemberBadges'
@@ -181,6 +186,24 @@ export default async function MemberDetailPage({
     isFounder && correctionTeam
       ? (await getPendingCaptaincyRequests(correctionTeam.id)).get(member.id)
       : undefined
+  // Whether this member has died, which the rest of the page has to know:
+  // a card that offers to send a dead man a coffee chat is the single
+  // worst thing this layout can do. An approved store row publishes, a
+  // declined one suppresses even a committed memorial, and nothing a
+  // member submitted renders until one of those two things has happened.
+  const memorial = correctionTeam
+    ? resolveMemorial(
+        member.id,
+        getMemberProgram(member),
+        await getMemorialOverrides(correctionTeam.id),
+      )
+    : resolveMemorial(member.id, getMemberProgram(member))
+  const pendingMemorial =
+    isFounder && correctionTeam
+      ? (await getPendingMemorials(correctionTeam.id)).get(member.id)
+      : undefined
+  // Written, checked, and waiting on one press. Only the founder sees it.
+  const memorialDraft = isFounder && !memorial ? draftMemorialFor(member.id) : null
   const hometown =
     storeMatch?.membership?.hometown ?? getMemberHometownLabel(member)
   const classYear = member.profile.classYearEstimate
@@ -326,6 +349,17 @@ export default async function MemberDetailPage({
                 {years}
               </p>
             )}
+            {/* Said once, at the top, where it belongs. A reader who learns
+                halfway down the card that the person is dead has been let
+                down by the page. */}
+            {memorial && (
+              <p
+                className="text-[13px] text-[#990000] mt-2"
+                data-testid="member-detail-died"
+              >
+                {memorialLine(memorial)}
+              </p>
+            )}
             {/* The person who played them can ask for a correction, and the
                 only place they will notice the mistake is here. A captain
                 looking at the same card can just set them. */}
@@ -357,6 +391,48 @@ export default async function MemberDetailPage({
                 shared={pendingCaptaincy.shared}
                 note={pendingCaptaincy.note}
               />
+            )}
+            {/* Only an approved member may say this, and never about their
+                own card. The owner of a card is alive. */}
+            {!memorial && !pendingMemorial && !isOwner && (isFounder || isApprovedViewer) && (
+              <MemorialTell
+                memberId={member.id}
+                displayName={member.displayName}
+                admin={isFounder}
+              />
+            )}
+            {pendingMemorial && (
+              <MemorialReview
+                memorialId={pendingMemorial.id}
+                displayName={member.displayName}
+                requestedByName={pendingMemorial.requestedByName}
+                diedYear={pendingMemorial.diedYear}
+                diedOn={pendingMemorial.diedOn}
+                sourceText={pendingMemorial.sourceText}
+                life={pendingMemorial.life}
+              />
+            )}
+            {/* A memorial written in the repository, verified, and waiting
+                on a person rather than a deploy. */}
+            {memorialDraft && (
+              <div className="mt-4 bg-[#fdfcf9] border border-[#c8a84b]/50 rounded-xl px-4 py-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#990000] mb-2">
+                  Written and waiting on you
+                </p>
+                <p className="text-[13px] text-[#3d4a5c] leading-relaxed">
+                  A memorial for {member.displayName} is written and sourced,
+                  and nothing is public. Approving it publishes that text as
+                  it stands.
+                </p>
+                <MemorialReview
+                  memberId={member.id}
+                  displayName={member.displayName}
+                  diedYear={memorialDraft.diedYear}
+                  diedOn={memorialDraft.diedOn}
+                  sourceText={memorialDraft.sources.map(s => s.label).join('; ')}
+                  life={memorialDraft.life}
+                />
+              </div>
             )}
             <dl className="text-[13.5px] text-[#3d4a5c] mt-3 space-y-0.5">
               {classYear && (
@@ -401,7 +477,7 @@ export default async function MemberDetailPage({
                     </span>
                   )}
                 </div>
-                {storeMatch?.accountId && !isOwner && (
+                {storeMatch?.accountId && !isOwner && !memorial && (
                   <div className="mt-6">
                     <MessageMemberButton
                       targetAccountId={storeMatch.accountId}
@@ -412,6 +488,14 @@ export default async function MemberDetailPage({
               </div>
             </div>
           </div>
+
+          {/* The memorial sits above the record rather than below it. Penn
+              Golf, the honours and the profile are all still true, and a
+              reader who has just been told somebody died should reach them
+              having read why they are worth reading. */}
+          {memorial && (
+            <MemorialPanel memorial={memorial} displayName={member.displayName} />
+          )}
 
           {/* Penn Golf section, coaches get a tailored blurb instead of letter/season stats. */}
           {member.role === 'coach' ? (
@@ -643,8 +727,27 @@ export default async function MemberDetailPage({
             </Section>
           )}
 
-          {/* Reach out (signed-in non-owner) or Claim Profile */}
-          {isOwner ? (
+          {/* Reach out (signed-in non-owner) or Claim Profile.
+              Nothing in this block is addressed to a person who has died:
+              not "send them a request", not "is this you?", not "claim your
+              card". A memorial replaces the lot with the one invitation
+              that is still true. */}
+          {memorial ? (
+            <div className="px-7 sm:px-10 py-8 bg-[#fdfcf9] border-t border-[rgba(180,168,150,0.3)]">
+              <p className="text-[12.5px] text-[#3d4a5c] leading-relaxed max-w-lg">
+                If you knew {member.displayName.split(' ')[0]} and something
+                here is wrong, or you have a memory or a photograph that
+                belongs on this page,{' '}
+                <Link
+                  href={`/tell-us?about=${encodeURIComponent(member.id)}&kind=story`}
+                  className="text-[#990000] underline decoration-[#c8a84b]/60"
+                >
+                  tell us
+                </Link>{' '}
+                and it will be added.
+              </p>
+            </div>
+          ) : isOwner ? (
             <div className="px-7 sm:px-10 py-8 bg-[#fdfcf9] border-t border-[rgba(180,168,150,0.3)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <p
