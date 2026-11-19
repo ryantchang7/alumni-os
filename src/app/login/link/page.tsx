@@ -12,6 +12,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { safeNextPath } from '@/lib/auth/safe-next'
 
 type State = 'working' | 'failed'
 
@@ -28,7 +29,7 @@ function LinkInner() {
 
     const token = params.get('token')
     const nextParam = params.get('next')
-    const next = nextParam?.startsWith('/') ? nextParam : '/account/setup'
+    const next = safeNextPath(nextParam, '/account/setup')
     if (!token) {
       setState('failed')
       return

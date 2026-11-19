@@ -6,10 +6,11 @@ import { signIn } from 'next-auth/react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useSiteContent } from '@/lib/site-content/use-site-content'
+import { safeNextPath } from '@/lib/auth/safe-next'
 
 function LoginInner() {
   const params = useSearchParams()
-  const next = params.get('next') ?? '/account/setup'
+  const next = safeNextPath(params.get('next'), '/account/setup')
   const error = params.get('error')
   const body = useSiteContent(
     'login.body',

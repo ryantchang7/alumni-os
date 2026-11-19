@@ -10,6 +10,7 @@
 
 import { NextResponse } from 'next/server'
 import { issueEmailLinkToken, isPlausibleEmail, normalizeEmail } from '@/lib/auth/email-link'
+import { safeNextPath } from '@/lib/auth/safe-next'
 
 /** Fresh every call: a shared Response has its body stream consumed once. */
 const ok = () => NextResponse.json({ ok: true })
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     if (!token) return ok()
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://penngolfclubhouse.com'
-    const next = typeof body.next === 'string' && body.next.startsWith('/') ? body.next : ''
+    const next = safeNextPath(body.next)
     const url =
       `${baseUrl}/login/link?token=${encodeURIComponent(token)}` +
       (next ? `&next=${encodeURIComponent(next)}` : '')

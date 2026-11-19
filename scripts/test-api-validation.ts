@@ -26,6 +26,7 @@ import {
   readStore,
 } from '../src/lib/store/local-store'
 import type { Store } from '../src/lib/store/types'
+import { safeNextPath } from '../src/lib/auth/safe-next'
 
 const EMPTY_STORE: Store = {
   teams: [],
@@ -213,6 +214,37 @@ async function run() {
     'buildAgentSummary: people + no enrichment → recommendedActionId is enrich_profiles',
     `Got: ${peopleSummary.recommendedActionId}`,
   )
+
+  // ── Sign-in redirect safety ────────────────────────────────────────────────
+  // A sign-in link carries ?next=. Anything that a browser would read as
+  // having a host in it must not survive, or the link hands a signed-in
+  // member to somebody else's site.
+  const FB = '/account/setup'
+  const redirectCases: Array<[unknown, string, string]> = [
+    ['/member-book', '/member-book', 'a plain path is kept'],
+    ['/account/setup?claim=1', '/account/setup?claim=1', 'a query string is kept'],
+    ['//evil.com', FB, 'protocol-relative //host is refused'],
+    ['///evil.com', FB, 'triple-slash //host is refused'],
+    ['/\\evil.com', FB, 'backslash-smuggled host is refused'],
+    ['https://evil.com', FB, 'an absolute URL is refused'],
+    ['http://evil.com', FB, 'an absolute http URL is refused'],
+    ['javascript:alert(1)', FB, 'a javascript: URL is refused'],
+    ['/\t//evil.com', FB, 'a tab-smuggled host is refused'],
+    ['/\n//evil.com', FB, 'a newline-smuggled host is refused'],
+    ['member-book', FB, 'a bare relative path is refused'],
+    ['', FB, 'an empty string falls back'],
+    [null, FB, 'null falls back'],
+    [undefined, FB, 'undefined falls back'],
+    [{ toString: () => '/evil' }, FB, 'a non-string falls back'],
+  ]
+  for (const [input, expected, label] of redirectCases) {
+    const got = safeNextPath(input, FB)
+    assert(
+      got === expected,
+      `safeNextPath: ${label}`,
+      `Input ${JSON.stringify(input)} gave ${JSON.stringify(got)}, wanted ${JSON.stringify(expected)}`,
+    )
+  }
 
   // ── Summary ────────────────────────────────────────────────────────────────
   const passed = results.filter(r => r.passed).length
