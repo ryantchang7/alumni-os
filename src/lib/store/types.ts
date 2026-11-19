@@ -336,6 +336,110 @@ export interface TeamCaptaincyRecord {
   updatedAt: string
 }
 
+/**
+ * A Penn golfer who has died, as the store holds it.
+ *
+ * The committed memorials live in `src/lib/member-book/in-memoriam.ts`;
+ * this is the overlay. Two things write it: a member submitting one, and
+ * the founder approving or entering one.
+ *
+ * Nothing here renders until `status` is 'approved'. That is not the usual
+ * caution about data quality — telling the Clubhouse that a living alumnus
+ * has died is the worst mistake this site is capable of making, and it is
+ * one a stranger with an account could make in thirty seconds. So the
+ * member says it, a human agrees, and 'declined' is a permanent suppressor
+ * that also overrides a committed memorial, which is the undo.
+ */
+export interface MemorialRecord {
+  id: string
+  teamId: string
+  /** Member Book entry this remembers. Never free text: a card must exist. */
+  memberId: string
+  /** Snapshot, so the row reads without the book. */
+  displayName: string
+  /** Year of death. The one fact a memorial cannot be published without. */
+  diedYear?: number
+  /** "18 January 2022", when the source gives a day. */
+  diedOn?: string
+  ageAtDeath?: number
+  /** Biography paragraphs, in order. */
+  life?: string[]
+  /** Golf achievements, one line each. */
+  achievements?: string[]
+  /** Personal memories, each with who said it. */
+  memories?: Array<{ text: string; from: string; context?: string }>
+  /** Who told the Clubhouse. A name, never an address. */
+  contributedBy?: string
+  /** Hosted image URL. */
+  photoUrl?: string
+  /** Where it came from, in the submitter's words. */
+  sourceText?: string
+  /** What is not established. Rendered on the memorial, never hidden. */
+  uncertain?: string
+  status: 'pending' | 'approved' | 'declined'
+  requestedByAccountId?: string
+  requestedByName?: string
+  reviewedByEmail?: string
+  reviewedAt?: string
+  /** Why a founder declined, for the audit trail. Never rendered publicly. */
+  reviewNote?: string
+  setByEmail: string
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * Something an alumnus knows that no official record holds.
+ *
+ * Penn Athletics publishes no women's roster before 2004-05 and no men's
+ * roster at all for the club decade, 1983 to 1992. Every one of those gaps
+ * closes the same way: somebody who was there says so. Until now the only
+ * route for that was emailing Ryan, which is how the five women's seasons,
+ * the club-era names and Stacy Kress's first-recruit account all arrived.
+ *
+ * This is that same conversation with a form in front of it. Nothing
+ * submitted here is published by submitting it: a contribution is a
+ * message with structure, and a human reads it and decides what the record
+ * becomes.
+ */
+export interface HistoryContribution {
+  id: string
+  teamId: string
+  /** What they are offering, so the queue can be triaged. */
+  kind: 'roster' | 'photo' | 'result' | 'story' | 'memorial' | 'correction' | 'other'
+  /** Which program it concerns, when they say. */
+  program?: 'mens' | 'womens'
+  /** Seasons or years in their own words: "1987 or 88", "the mid-90s". */
+  period?: string
+  /** The contribution itself. */
+  message: string
+  /** Member Book card this is about, when they picked one. */
+  aboutMemberId?: string
+  /** Hosted image URLs they attached. */
+  photoUrls?: string[]
+  /** Present when the submitter was signed in. */
+  accountId?: string
+  name: string
+  /** Only ever shown to the founder. Never rendered on a public page. */
+  email?: string
+  /**
+   * Did they give permission to publish what they sent?
+   *
+   * Stacy Kress Politziner sent a photograph she took at Princeton in the
+   * programme's first season and Ryan asked her before using it. That is
+   * the right order, and asking it on the form is cheaper than asking it
+   * in an email thread a week later.
+   */
+  mayPublish?: boolean
+  status: 'new' | 'in-progress' | 'applied' | 'archived'
+  /** Founder's working note. Never public. */
+  reviewNote?: string
+  reviewedByEmail?: string
+  reviewedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ClubhouseProfileClaimRequest {
   id: string
   teamId: string
@@ -923,6 +1027,12 @@ export interface Store {
   rosterYearCorrections?: RosterYearCorrection[]
   /** Optional: absent on stores written before 2026-11-15. */
   teamCaptaincies?: TeamCaptaincyRecord[]
+  /** Deceased Penn golfers. Optional: absent on stores written before
+   *  2026-11-18. Only 'approved' rows ever render. */
+  memorials?: MemorialRecord[]
+  /** Alumni-supplied history awaiting a human. Optional: absent on stores
+   *  written before 2026-11-18. Capped to newest 400 in the helpers. */
+  historyContributions?: HistoryContribution[]
   accounts: Account[]
   moments: ClubhouseMoment[]
   momentComments: MomentComment[]

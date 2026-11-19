@@ -25,6 +25,7 @@ import {
   ambiguousHonors,
   honoredCardCount,
 } from '../src/lib/member-book/member-honors'
+import { allCommittedMemorials, resolveMemorial } from '../src/lib/member-book/in-memoriam'
 import { PENN_NAME_TO_CARD } from '../src/lib/member-book/penn-name-match'
 import {
   getCaptaincies,
@@ -280,6 +281,140 @@ ok('Melissa Aylor carries her 2005 All-Ivy',
 ok('a card with no honours returns an empty list',
   honorsForMember('club-david-posnick').length === 0)
 
+
+console.log('\nIn memoriam')
+// A memorial is the one page here that can hurt somebody if it is wrong,
+// and the two ways it goes wrong are both silent: it attaches to the wrong
+// card, or it cannot be taken down. Everything below is one of those.
+const memorials = allCommittedMemorials()
+ok(
+  'every memorial belongs to a card in the book',
+  memorials.every(m => !!find(m.memberId)),
+  memorials.filter(m => !find(m.memberId)).map(m => m.memberId).join(', '),
+)
+ok(
+  'every memorial belongs to a card the public can see',
+  memorials.every(m => {
+    const card = find(m.memberId)
+    return !!card && isPublicMember(card)
+  }),
+)
+ok(
+  'no card carries two memorials',
+  new Set(memorials.map(m => m.memberId)).size === memorials.length,
+)
+ok(
+  'every memorial says where it came from',
+  memorials.every(m => m.sources.length > 0),
+  memorials.filter(m => m.sources.length === 0).map(m => m.memberId).join(', '),
+)
+ok(
+  'every memorial has a year, and it is a year that has happened',
+  memorials.every(
+    m => m.diedYear >= 1900 && m.diedYear <= new Date().getFullYear(),
+  ),
+  memorials.filter(m => !(m.diedYear >= 1900 && m.diedYear <= new Date().getFullYear()))
+    .map(m => `${m.memberId} ${m.diedYear}`).join(', '),
+)
+ok(
+  'nobody died before they played',
+  memorials.every(m => {
+    const card = find(m.memberId)
+    const start = card ? getMemberStartYear(card) : null
+    return start === null || m.diedYear >= start
+  }),
+  memorials.filter(m => {
+    const card = find(m.memberId)
+    const start = card ? getMemberStartYear(card) : null
+    return start !== null && m.diedYear < start
+  }).map(m => m.memberId).join(', '),
+)
+ok(
+  'every memorial carries the program of its own card',
+  memorials.every(m => {
+    const card = find(m.memberId)
+    return !!card && getMemberProgram(card) === m.program
+  }),
+)
+ok(
+  'the memorial Penn golf has so far is a draft, not a published page',
+  memorials.every(m => m.status === 'draft'),
+  memorials.filter(m => m.status === 'published').map(m => m.memberId).join(', '),
+)
+ok(
+  'Don DeAngelis is remembered, with the identity question on the page',
+  (() => {
+    const don = memorials.find(m => m.memberId === 'donald-p-deangelis')
+    return (
+      !!don &&
+      don.diedYear === 2022 &&
+      don.life.length >= 3 &&
+      (don.achievements?.length ?? 0) >= 8 &&
+      (don.memories?.length ?? 0) === 2 &&
+      !!don.uncertain &&
+      don.sources.length === 3
+    )
+  })(),
+)
+
+// The resolver is the whole safety mechanism. A draft must not publish
+// itself; a submission must not publish itself; and a memorial that is
+// live for the wrong person must come down in one press.
+const DON = 'donald-p-deangelis'
+ok(
+  'a draft publishes nothing on its own',
+  resolveMemorial(DON, 'mens', null) === null,
+)
+ok(
+  'a pending submission publishes nothing',
+  resolveMemorial(DON, 'mens', new Map([[DON, { status: 'pending' as const }]])) === null,
+)
+ok(
+  'approving a draft publishes the written text, not an empty page',
+  (() => {
+    const out = resolveMemorial(
+      DON,
+      'mens',
+      new Map([[DON, { status: 'approved' as const, setByEmail: 'founder@example.com' }]]),
+    )
+    return (
+      !!out &&
+      out.status === 'published' &&
+      out.diedYear === 2022 &&
+      out.life.length >= 3 &&
+      out.sources.length === 3
+    )
+  })(),
+)
+ok(
+  'declining takes a memorial down, whatever the code says',
+  resolveMemorial(DON, 'mens', new Map([[DON, { status: 'declined' as const }]])) === null,
+)
+ok(
+  'an approved memorial for a card with no committed text still credits a source',
+  (() => {
+    const card = memberBookEntries.find(
+      e => isPublicMember(e) && e.id !== DON && getMemberProgram(e) === 'mens',
+    )
+    if (!card) return false
+    const out = resolveMemorial(
+      card.id,
+      'mens',
+      new Map([
+        [
+          card.id,
+          {
+            status: 'approved' as const,
+            diedYear: 2019,
+            life: ['A few lines somebody who knew him wrote.'],
+            contributedBy: 'A teammate',
+          },
+        ],
+      ]),
+    )
+    return !!out && out.sources.length === 1 && /A teammate/.test(out.sources[0].label)
+  })(),
+)
 console.log(
   failures ? `\n${failures} FAILED\n` : `\nAll integrity checks passed (${memberBookEntries.length} cards)\n`,
 )
