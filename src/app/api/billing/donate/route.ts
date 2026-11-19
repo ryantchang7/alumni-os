@@ -1,7 +1,13 @@
 /**
- * Creates a Stripe Checkout session for a one-time donation. Amount in
- * USD comes from the request body. Open to anyone — no sign-in required
- * (lower friction for one-off gifts).
+ * Creates a Stripe Checkout session for a one-time payment. Amount in
+ * USD comes from the request body. Open to anyone — no sign-in required.
+ *
+ * Nothing a payer can read calls this a donation. The product name and
+ * description land on their card statement and their emailed receipt, so
+ * they say "membership" and they say "not tax-deductible" there, where it
+ * cannot be missed later. The internal metadata key stays `donation`
+ * because the webhook and the store already key off it; renaming that
+ * would risk payment recording for no benefit, since no payer sees it.
  */
 
 import { NextResponse } from 'next/server'
@@ -17,7 +23,7 @@ export async function POST(request: Request) {
   const stripe = getStripe()
   if (!stripe) {
     return NextResponse.json(
-      { error: 'Donations not configured yet, try again later.' },
+      { error: 'Payments are not set up yet, try again later.' },
       { status: 503 },
     )
   }
@@ -35,10 +41,13 @@ export async function POST(request: Request) {
   }
   const amountCents = Math.round(amountUsd * 100)
   if (amountCents < MIN_USD_CENTS) {
-    return NextResponse.json({ error: 'Minimum donation is $5.' }, { status: 400 })
+    return NextResponse.json({ error: 'The minimum is $5.' }, { status: 400 })
   }
   if (amountCents > MAX_USD_CENTS) {
-    return NextResponse.json({ error: 'Donation too large for online checkout.' }, { status: 400 })
+    return NextResponse.json(
+      { error: 'That amount is too large for online checkout.' },
+      { status: 400 },
+    )
   }
 
   const session = await auth()
@@ -56,8 +65,10 @@ export async function POST(request: Request) {
           currency: 'usd',
           unit_amount: amountCents,
           product_data: {
-            name: 'Penn Golf Clubhouse. Donation',
-            description: 'A one-time contribution to the Penn Men’s Golf program and the Clubhouse.',
+            name: 'Penn Golf Clubhouse membership',
+            description:
+              'One-time membership payment. 70% goes to the Penn Men’s Golf program. ' +
+              'Not a charitable donation and not tax-deductible.',
           },
         },
         quantity: 1,

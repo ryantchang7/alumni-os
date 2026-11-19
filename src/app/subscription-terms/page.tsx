@@ -35,7 +35,7 @@ export default function SubscriptionTermsPage() {
             <li><strong>Family &amp; Affiliate, $15 / month.</strong> For family, parents, and longtime affiliates of the program.</li>
           </ul>
           <p>
-            Optional one-time contributions of any amount (minimum $5) are also accepted via the{' '}
+            One-time payments of any amount (minimum $5) are also accepted via the{' '}
             <Link href="/support" className="text-[#990000] hover:underline">
               Support page
             </Link>
@@ -46,10 +46,10 @@ export default function SubscriptionTermsPage() {
             How funds are used
           </h2>
           <p>
-            Seventy percent (70%) of every membership payment and one-time contribution is directed to Penn Golf. The remaining thirty percent (30%) covers Clubhouse platform and operating costs (hosting, storage, email delivery, payment processing, and related services). The 70% transfer is reconciled quarterly by the Clubhouse.
+            Seventy percent (70%) of every membership payment is directed to Penn Golf. The remaining thirty percent (30%) covers Clubhouse platform and operating costs (hosting, storage, email delivery, payment processing, and related services). The 70% transfer is reconciled quarterly by the Clubhouse.
           </p>
           <p>
-            Penn Golf is not a registered 501(c)(3), so contributions are not tax-deductible.
+            These payments are not charitable donations. The Penn Golf Clubhouse is an independent operation, is not a registered 501(c)(3), and does not solicit or collect funds on behalf of the University of Pennsylvania. No payment is tax-deductible and no tax receipt is issued. The portion directed to Penn Golf is paid by the Clubhouse out of its own revenue.
           </p>
 
           <h2 className="text-xl font-medium pt-2 font-heading">
@@ -75,7 +75,7 @@ export default function SubscriptionTermsPage() {
             Refunds
           </h2>
           <p>
-            Payments are voluntary contributions that support a program. As a general rule, payments are non-refundable. If you believe you were charged in error, for example, a duplicate charge or a charge after cancellation, email us at{' '}
+            Payments buy an optional membership tier in the Clubhouse. As a general rule, payments are non-refundable. If you believe you were charged in error, for example, a duplicate charge or a charge after cancellation, email us at{' '}
             <a href="mailto:rtchang@upenn.edu" className="text-[#990000] hover:underline">
               rtchang@upenn.edu
             </a>{' '}

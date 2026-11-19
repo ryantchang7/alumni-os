@@ -60,7 +60,7 @@ const TIERS: TierConfig[] = [
       'Recognized as a Founding Member of the Clubhouse. Twice the support for the program.',
     features: [
       'Everything in Supporting Member',
-      '2x the contribution to Penn Golf',
+      'Twice as much to Penn Golf',
       'Founding Member badge on your profile',
       'Listed on the Clubhouse founders wall',
       'First look at new features',
@@ -116,7 +116,7 @@ const MERCH: { name: string; svg: React.ReactNode }[] = [
 export default function SupportClient({ status }: Props) {
   const heroBlurb = useSiteContent(
     'support.hero-blurb',
-    'The Penn Golf Clubhouse is the private network for the program. 70% of every membership and contribution goes directly to Penn Golf; the remaining 30% maintains the platform. Cancel anytime.',
+    'The Penn Golf Clubhouse is the private network for the program. 70% of every membership payment goes directly to Penn Golf; the remaining 30% maintains the platform. Cancel anytime.',
   )
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [foundingConfigured, setFoundingConfigured] = useState(false)
@@ -213,7 +213,7 @@ export default function SupportClient({ status }: Props) {
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok || !j.url) {
-        throw new Error(j.error ?? `Donation unavailable (${res.status})`)
+        throw new Error(j.error ?? `Payment unavailable (${res.status})`)
       }
       window.location.href = j.url
     } catch (e) {
@@ -261,7 +261,7 @@ export default function SupportClient({ status }: Props) {
       {status === 'thanks' && (
         <div className="max-w-[920px] mx-auto px-6 sm:px-8 mt-6">
           <div className="bg-[#c8a84b]/15 border border-[#c8a84b]/40 rounded-xl px-5 py-4 text-[13px] text-[#0a1628]">
-            Thank you for your contribution. A receipt is on its way to your inbox.
+            Thank you. A receipt is on its way to your inbox.
           </div>
         </div>
       )}
@@ -433,16 +433,16 @@ export default function SupportClient({ status }: Props) {
           }}
         >
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#990000] mb-3">
-            One-time contribution
+            One-time payment
           </p>
           <h2
             className="text-[#0a1628] text-2xl sm:text-3xl font-medium leading-tight mb-2 font-heading"
           >
-            Or contribute directly.
+            Or pay once.
           </h2>
           <p className="text-[13.5px] text-[#3d4a5c] leading-relaxed mb-6 max-w-md">
-            Prefer not to subscribe? Make a one-time contribution. Same 70/30 split
-            between the program and the platform.
+            Prefer not to set up a monthly membership? Pay once instead. Same
+            70/30 split between the program and the platform.
           </p>
 
           <div className="flex flex-wrap gap-2 mb-3">
@@ -487,7 +487,7 @@ export default function SupportClient({ status }: Props) {
             className="inline-flex items-center gap-2 bg-[#990000] hover:bg-[#b30000] text-white text-[13px] font-semibold uppercase tracking-[0.14em] px-6 py-3 rounded-lg transition-colors disabled:opacity-50"
           >
             <Heart className="w-4 h-4" />
-            {donBusy ? 'Starting…' : 'Contribute'}
+            {donBusy ? 'Starting…' : 'Pay'}
           </button>
         </div>
 
@@ -594,9 +594,12 @@ export default function SupportClient({ status }: Props) {
         {/* Footer note */}
         <div className="text-center pt-2">
           <p className="text-[11.5px] text-ink-muted max-w-md mx-auto leading-relaxed">
-            Payments processed by Stripe. Penn Golf is not a registered
-            501(c)(3), so contributions are not tax-deductible. The 70% transfer to
-            the program is reconciled quarterly by the Clubhouse.{' '}
+            Payments processed by Stripe. These are membership payments to the
+            Penn Golf Clubhouse, not charitable gifts, and they are not
+            tax-deductible. The Clubhouse is independent of the University of
+            Pennsylvania and does not collect on the University&rsquo;s behalf.
+            The 70% transfer to the program is reconciled quarterly by the
+            Clubhouse.{' '}
             <Link href="/player" className="text-[#0a1628] hover:underline">
               Back to the Clubhouse
             </Link>

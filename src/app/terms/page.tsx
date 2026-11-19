@@ -72,10 +72,10 @@ export default function TermsPage() {
           </p>
 
           <h2 className="text-xl font-medium pt-2 font-heading">
-            No paywall, optional support
+            No paywall, optional membership tiers
           </h2>
           <p>
-            Access to the Clubhouse is free and approval-based. Membership and access are never gated by payment. Optional support contributions (processed securely by Stripe) are entirely voluntary. Seventy percent (70%) of every dollar is directed to Penn Golf and thirty percent (30%) covers Clubhouse operating costs. Support does not affect your access or standing beyond an optional supporter badge, and can be canceled at any time from the Support page.
+            Access to the Clubhouse is free and approval-based. Access is never gated by payment. The paid membership tiers (processed securely by Stripe) are optional, and what they buy is a membership tier in the Clubhouse: the tier badge on your profile and, for Founding Members, a listing on the Founders Wall. Seventy percent (70%) of every dollar is directed to Penn Golf and thirty percent (30%) covers Clubhouse operating costs. These payments are not charitable donations, are not tax-deductible, and are not solicited on behalf of the University of Pennsylvania. A tier can be canceled at any time from the Support page.
           </p>
 
           <h2 className="text-xl font-medium pt-2 font-heading">
