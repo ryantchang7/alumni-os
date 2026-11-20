@@ -585,7 +585,14 @@ const BACKUP_PREFIX = `${REDIS_KEY}:backup:`
 const BACKUP_KEEP = 14
 
 export async function writeBackupSnapshot(): Promise<
-  { key: string; sizeBytes: number; savedAt: string } | null
+  {
+    key: string
+    sizeBytes: number
+    savedAt: string
+    /** Metadata only. The snapshot itself is never returned: this value is
+     *  spread into an HTTP response by /api/internal/export. */
+    blob: { pathname: string; sizeBytes: number; savedAt: string } | null
+  } | null
 > {
   const redis = getRedis()
   // File-backed dev store: the file itself is the copy — nothing to snapshot.
@@ -599,7 +606,23 @@ export async function writeBackupSnapshot(): Promise<
   for (let i = 0; i < keys.length - BACKUP_KEEP; i++) {
     await redis.del(keys[i])
   }
-  return { key, sizeBytes: Buffer.byteLength(json), savedAt }
+
+  // The same serialized store goes off-Redis, encrypted. Reading the store a
+  // second time would double the egress on the database that Upstash already
+  // suspended once for bandwidth, so this reuses the JSON above.
+  //
+  // Deliberately after the Redis snapshot and deliberately swallowing its
+  // failure: the in-database copy is the primary, and a blob outage must not
+  // turn the nightly backup into a red cron.
+  let blob: { pathname: string; sizeBytes: number; savedAt: string } | null = null
+  try {
+    const { writeBlobBackup } = await import('./backup-blob')
+    blob = await writeBlobBackup(json)
+  } catch (e) {
+    console.warn('[backup] off-Redis copy failed:', e instanceof Error ? e.message : e)
+  }
+
+  return { key, sizeBytes: Buffer.byteLength(json), savedAt, blob }
 }
 
 export async function createTeam(

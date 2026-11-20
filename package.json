@@ -46,7 +46,10 @@
     "test:weekly-digest": "tsx scripts/test-weekly-digest.ts",
     "test:program-architecture": "tsx scripts/test-program-architecture.ts",
     "test:season-schedule": "tsx scripts/test-season-schedule.ts",
-    "test:book-integrity": "tsx scripts/test-member-book-integrity.ts"
+    "test:book-integrity": "tsx scripts/test-member-book-integrity.ts",
+    "backup:list": "tsx scripts/restore-backup.ts --list",
+    "backup:restore": "tsx scripts/restore-backup.ts",
+    "backup:self-test": "tsx scripts/restore-backup.ts --self-test"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
