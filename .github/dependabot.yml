@@ -1,0 +1,60 @@
+# Keeps the advisory backlog from rebuilding.
+#
+# The 2026-11-19 audit found four critical advisories that had accumulated
+# over roughly six months, including one in next-auth that breaks the exact
+# "auth() then check a field" pattern every gate on this site uses. Nobody
+# was going to notice that by hand.
+#
+# Grouped on purpose: a flood of single-package PRs is how Dependabot gets
+# muted, and a muted bot is worse than none. Security updates arrive on
+# their own, immediately and ungrouped, so they are never queued behind a
+# routine bump.
+#
+# Note: this file schedules update PRs. Vulnerability *alerts* are a
+# separate repo setting, under Settings > Code security.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    groups:
+      # Anything that touches rendering or routing lands together, because
+      # these are the bumps that need a real build check before merging.
+      next-and-react:
+        patterns:
+          - next
+          - react
+          - react-dom
+          - '@types/react*'
+      # Auth and payments: small surface, high stakes, reviewed as a set.
+      auth-and-billing:
+        patterns:
+          - next-auth
+          - '@auth/*'
+          - stripe
+      # Everything else, so routine patches are one PR a week.
+      the-rest:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - next
+          - react
+          - react-dom
+          - '@types/react*'
+          - next-auth
+          - '@auth/*'
+          - stripe
+    ignore:
+      # exceljs is pinned by a transitive uuid advisory whose only fix is a
+      # major downgrade that would break the season-sheet parser. Revisit
+      # when exceljs ships a release carrying uuid >= 11.1.1.
+      - dependency-name: exceljs
+        update-types: [version-update:semver-major]
