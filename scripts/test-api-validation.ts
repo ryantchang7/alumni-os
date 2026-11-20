@@ -27,6 +27,11 @@ import {
 } from '../src/lib/store/local-store'
 import type { Store } from '../src/lib/store/types'
 import { safeNextPath } from '../src/lib/auth/safe-next'
+import {
+  classYearFromFields,
+  classYearForPerson,
+  isRecentGradYear,
+} from '../src/lib/membership/class-year'
 
 const EMPTY_STORE: Store = {
   teams: [],
@@ -245,6 +250,60 @@ async function run() {
       `Input ${JSON.stringify(input)} gave ${JSON.stringify(got)}, wanted ${JSON.stringify(expected)}`,
     )
   }
+
+  // ── Class year, which decides who pays half ────────────────────────────────
+  const NOW = 2026
+  const yearCases: Array<[Parameters<typeof classYearFromFields>[0], number | null, string]> = [
+    [{ classYearEstimate: '2004' }, 2004, 'a four-digit estimate wins'],
+    [{ classLabel: "C'04" }, 2004, "C'04 reads as 2004"],
+    [{ classLabel: "W'88" }, 1988, "W'88 reads as 1988, not 2088"],
+    [{ classLabel: "EAS'86" }, 1986, 'a multi-letter school prefix still parses'],
+    [{ classLabel: 'C’29' }, 2029, 'a curly apostrophe parses, and a current player is this century'],
+    [{ classLabel: "C'32" }, 1932, "C'32 is 1932, which the book really contains"],
+    [{ classLabel: 'Class of 1975' }, 1975, 'a four-digit year without an apostrophe parses'],
+    [{ classYearEstimate: '2021', classLabel: "C'88" }, 2021, 'the estimate beats the label'],
+    [{ rosterEndYear: 1998 }, 1998, 'rosterEndYear is the last resort'],
+    [{ classLabel: "C'04", rosterEndYear: 1998 }, 2004, 'the label beats rosterEndYear'],
+    [{}, null, 'nothing readable gives null'],
+    [{ classYearEstimate: 'unknown' }, null, 'unparseable text gives null'],
+  ]
+  for (const [fields, expected, label] of yearCases) {
+    const got = classYearFromFields(fields, NOW)
+    assert(got === expected, `classYearFromFields: ${label}`, `Got ${got}, wanted ${expected}`)
+  }
+
+  assert(
+    isRecentGradYear(2021, NOW) && isRecentGradYear(2026, NOW) && isRecentGradYear(2029, NOW),
+    'isRecentGradYear: the last five classes and current players qualify',
+  )
+  assert(
+    !isRecentGradYear(2020, NOW) && !isRecentGradYear(1974, NOW),
+    'isRecentGradYear: six years out and a 1974 alum do not qualify',
+    'The boundary is meant to be exactly five years',
+  )
+  assert(
+    isRecentGradYear(null, NOW),
+    'isRecentGradYear: an unreadable year fails open',
+    'Thin data is the book’s gap, not the alum’s',
+  )
+
+  // Most recent year wins across programs, now that women's golf is live.
+  const twoPrograms = {
+    teamMemberships: [
+      { personId: 'p1', classLabel: "C'88" },
+      { personId: 'p1', classYearEstimate: '2023' },
+      { personId: 'p2', classLabel: "C'70" },
+    ],
+  } as unknown as Pick<Store, 'teamMemberships'>
+  assert(
+    classYearForPerson(twoPrograms, 'p1', NOW) === 2023,
+    'classYearForPerson: the most recent membership year wins',
+    `Got ${classYearForPerson(twoPrograms, 'p1', NOW)}`,
+  )
+  assert(
+    classYearForPerson(twoPrograms, 'nobody', NOW) === null,
+    'classYearForPerson: a person with no memberships gives null',
+  )
 
   // ── Summary ────────────────────────────────────────────────────────────────
   const passed = results.filter(r => r.passed).length

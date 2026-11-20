@@ -53,6 +53,7 @@ const CHECKS: EnvCheck[] = [
   { key: 'STRIPE_PRICE_ID', category: 'Stripe', severity: 'required', label: 'Member tier price ID' },
   { key: 'STRIPE_FOUNDING_PRICE_ID', category: 'Stripe', severity: 'recommended', label: 'Founding Member tier price ID' },
   { key: 'STRIPE_PARENT_PRICE_ID', category: 'Stripe', severity: 'optional', label: 'Family & Affiliate tier price ID (optional for v1)' },
+  { key: 'STRIPE_RECENT_PRICE_ID', category: 'Stripe', severity: 'optional', label: 'Recent Graduate $5 tier price ID (tier is hidden until set)' },
   { key: 'STRIPE_WEBHOOK_SECRET', category: 'Stripe', severity: 'required', label: 'Stripe webhook signing secret', hint: 'Without this, subscription status never syncs back.' },
 
   // Storage

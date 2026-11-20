@@ -30,6 +30,7 @@ export default function SubscriptionTermsPage() {
             The following optional monthly support tiers are currently offered:
           </p>
           <ul className="list-disc pl-6 space-y-2">
+            <li><strong>Recent Graduate, $5 / month.</strong> The Supporting Member tier at half price, for anyone in the five most recent graduating classes. Eligibility is read from your class year in the Member Book.</li>
             <li><strong>Supporting Member, $10 / month.</strong> For alumni, players, and community members who want to directly support the program.</li>
             <li><strong>Founding Member, $20 / month.</strong> For those who want to provide double the support and be recognized as a Founding Member of the Clubhouse.</li>
             <li><strong>Family &amp; Affiliate, $15 / month.</strong> For family, parents, and longtime affiliates of the program.</li>

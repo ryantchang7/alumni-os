@@ -12,11 +12,13 @@ import type { BadgeId } from '@/lib/badges'
 
 interface Props {
   status?: string
+  /** Computed on the server in page.tsx. The route enforces the real check. */
+  recentEligible?: boolean
 }
 
 const QUICK_AMOUNTS = [25, 50, 100, 250]
 
-type Tier = 'member' | 'founding' | 'parent'
+type Tier = 'member' | 'founding' | 'parent' | 'recent'
 
 interface TierConfig {
   id: Tier
@@ -30,13 +32,32 @@ interface TierConfig {
   accent: boolean
 }
 
+// The reduced tier carries the same badge as the standard one on purpose.
+// Nobody's profile should advertise what they pay.
 const TIER_BADGE: Record<Tier, BadgeId> = {
   member: 'member',
   founding: 'founding-member',
   parent: 'parent',
+  recent: 'member',
 }
 
 const TIERS: TierConfig[] = [
+  {
+    id: 'recent',
+    name: 'Recent Graduate',
+    price: 5,
+    tagline:
+      'Half price for the five most recent classes. Same membership, same badge, same 70% to Penn Golf.',
+    features: [
+      'Supporting Member status on your profile',
+      'Full access to all Clubhouse features',
+      'Move up whenever you are ready',
+      'Cancel anytime',
+    ],
+    cta: 'Join at the graduate rate',
+    ctaActive: 'Supporting Member',
+    accent: false,
+  },
   {
     id: 'member',
     name: 'Supporting Member',
@@ -113,7 +134,7 @@ const MERCH: { name: string; svg: React.ReactNode }[] = [
   },
 ]
 
-export default function SupportClient({ status }: Props) {
+export default function SupportClient({ status, recentEligible = true }: Props) {
   const heroBlurb = useSiteContent(
     'support.hero-blurb',
     'The Penn Golf Clubhouse is the private network for the program. 70% of every membership payment goes directly to Penn Golf; the remaining 30% maintains the platform. Cancel anytime.',
@@ -121,6 +142,10 @@ export default function SupportClient({ status }: Props) {
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [foundingConfigured, setFoundingConfigured] = useState(false)
   const [parentConfigured, setParentConfigured] = useState(false)
+  const [recentConfigured, setRecentConfigured] = useState(false)
+  const visibleTiers = TIERS.filter(
+    t => t.id !== 'recent' || (recentEligible && recentConfigured),
+  )
   const [signedIn, setSignedIn] = useState(false)
   const [subscribed, setSubscribed] = useState(false)
   const [currentTier, setCurrentTier] = useState<Tier | null>(null)
@@ -142,6 +167,7 @@ export default function SupportClient({ status }: Props) {
         setConfigured(!!d.configured)
         setFoundingConfigured(!!d.foundingConfigured)
         setParentConfigured(!!d.parentConfigured)
+        setRecentConfigured(!!d.recentConfigured)
         setSignedIn(!!d.signedIn)
         setSubscribed(!!d.subscribed)
         setCurrentTier(d.tier ?? null)
@@ -317,16 +343,27 @@ export default function SupportClient({ status }: Props) {
           </div>
         )}
 
-        {/* Tier cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {TIERS.map(tier => {
+        {/* Tier cards. The reduced tier is dropped entirely for anyone it is
+            not for, rather than shown and then refused, and it disappears
+            until its Stripe price exists. The column count follows the
+            number actually shown so no card is left alone in a row. */}
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            visibleTiers.length === 4
+              ? 'md:grid-cols-2 lg:grid-cols-4'
+              : 'md:grid-cols-3'
+          }`}
+        >
+          {visibleTiers.map(tier => {
             const isActive = subscribed && currentTier === tier.id
             const tierAvailable =
               tier.id === 'founding'
                 ? foundingConfigured
                 : tier.id === 'parent'
                   ? parentConfigured
-                  : configured !== false
+                  : tier.id === 'recent'
+                    ? recentConfigured
+                    : configured !== false
             const busy = busyTier === tier.id
             return (
               <div

@@ -9,6 +9,7 @@ import {
   isBillingConfigured,
   isFoundingTierConfigured,
   isParentTierConfigured,
+  isRecentTierConfigured,
 } from '@/lib/billing/stripe'
 import { getAccountById } from '@/lib/store/local-store'
 import { FOUNDER_EMAILS } from '@/lib/badges'
@@ -18,6 +19,7 @@ export async function GET() {
   const configured = isBillingConfigured()
   const foundingConfigured = isFoundingTierConfigured()
   const parentConfigured = isParentTierConfigured()
+  const recentConfigured = isRecentTierConfigured()
   let subscribed = false
   let tier: 'member' | 'founding' | 'parent' | null = null
   if (session?.accountId) {
@@ -43,6 +45,7 @@ export async function GET() {
     configured,
     foundingConfigured,
     parentConfigured,
+    recentConfigured,
     signedIn: !!session?.accountId,
     subscribed,
     tier,
