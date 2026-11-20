@@ -25,7 +25,14 @@ import path from "path";
  *
  * Hosts are enumerated rather than wildcarded wherever the list is short.
  * challenges.cloudflare.com is Turnstile, which loads a script and renders
- * in an iframe (src/components/TurnstileWidget.tsx). Stripe is a redirect
+ * in an iframe (src/components/TurnstileWidget.tsx).
+ *
+ * static.cloudflareinsights.com is Web Analytics, and it is here because
+ * the first policy left it out. Nothing in this repo asks for that script:
+ * Cloudflare injects it at the proxy, so it is invisible locally and only
+ * appeared once the policy was live on the real domain, where it broke the
+ * traffic numbers quietly. Its beacon POST is already covered by
+ * connect-src. Stripe is a redirect
  * to Checkout rather than an embedded script, but accounts.google.com and
  * checkout.stripe.com are listed under form-action anyway: if either ever
  * posts a form instead of redirecting, sign-in or payment would break, and
@@ -35,7 +42,7 @@ import path from "path";
  */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
