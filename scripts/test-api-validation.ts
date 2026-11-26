@@ -33,6 +33,7 @@ import {
   isRecentGradYear,
 } from '../src/lib/membership/class-year'
 import { eraseMember, planErasure, collectMemberData, FORMER } from '../src/lib/privacy/member-data'
+import { encryptSnapshot, decryptSnapshot } from '../src/lib/store/backup-blob'
 import {
   SPOTLIGHT_RUN_DAYS,
   spotlightAgeDays,
@@ -561,6 +562,27 @@ async function run() {
     JSON.stringify(dump).includes(VICTIM_EMAIL),
     'export: their own email is in their own export, which is the point',
   )
+
+  // ── Backup crypto ──────────────────────────────────────────────────────────
+  // The store is public, so the fallback leaves ciphertext at an
+  // unguessable public path. That makes the cipher the only lock, which
+  // makes these four assertions the ones holding the door.
+
+  const { randomBytes: rb } = await import('crypto')
+  const bkey = rb(32)
+  const sample = JSON.stringify({ people: [{ id: 'p1', canonicalName: 'A Name' }] })
+  const sealed = encryptSnapshot(sample, bkey)
+  assert(decryptSnapshot(sealed, bkey) === sample, 'backup: a snapshot round-trips')
+  assert(!sealed.toString('utf8').includes('A Name'), 'backup: the plaintext is not sitting in the ciphertext')
+  assert(!sealed.equals(encryptSnapshot(sample, bkey)), 'backup: a fresh IV every time')
+  let tamperCaught = false
+  const bad = Buffer.from(sealed)
+  bad[bad.length - 1] ^= 0xff
+  try { decryptSnapshot(bad, bkey) } catch { tamperCaught = true }
+  assert(tamperCaught, 'backup: a tampered snapshot is rejected, not silently wrong')
+  let wrongKeyCaught = false
+  try { decryptSnapshot(sealed, rb(32)) } catch { wrongKeyCaught = true }
+  assert(wrongKeyCaught, 'backup: the wrong key is rejected')
 
   // ── Summary ────────────────────────────────────────────────────────────────
   const passed = results.filter(r => r.passed).length

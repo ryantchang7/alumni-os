@@ -215,6 +215,10 @@ export async function inspectBlobBackups(verify = false): Promise<BackupHealth> 
   const health: BackupHealth = {
     configured: true,
     count: sorted.length,
+    // Private writes land at exactly store-backups/<iso>.bin. The public
+    // fallback adds a random suffix, so the name is the one honest record
+    // of which lock the store allowed.
+    access: /^store-backups\/[0-9TZ:.\-]+\.bin$/.test(newest.pathname) ? 'private' : 'public',
     newest: {
       pathname: newest.pathname,
       sizeBytes: newest.size,
@@ -231,13 +235,13 @@ export async function inspectBlobBackups(verify = false): Promise<BackupHealth> 
   try {
     // Written private where the store allows it and public where it does
     // not, so a reader that assumes one mode fails on half the stores.
-    // Which one answers is also the honest report of what the store is.
-    let res = await get(newest.pathname, { access: 'private' }).catch(() => null)
-    health.access = 'private'
-    if (!res) {
-      res = await get(newest.pathname, { access: 'public' })
-      health.access = 'public'
-    }
+    // Note that `access` here is not an assertion: a private read of a
+    // public blob succeeds, so which call answers says nothing about the
+    // store. The pathname does, because our own writer only adds a random
+    // suffix on the public fallback (see writeBlobBackup).
+    const res =
+      (await get(newest.pathname, { access: 'private' }).catch(() => null)) ??
+      (await get(newest.pathname, { access: 'public' }))
     if (!res || res.statusCode !== 200) {
       throw new Error(`Blob read returned ${res?.statusCode ?? 'nothing'}`)
     }
