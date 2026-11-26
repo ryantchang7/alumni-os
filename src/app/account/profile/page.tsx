@@ -314,6 +314,15 @@ export default async function AccountProfilePage() {
           </div>
         )}
 
+        <p className="text-center mb-4">
+          <Link
+            href="/account/privacy"
+            className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted hover:text-[#0a1628] transition-colors"
+          >
+            Your data: download or delete
+          </Link>
+        </p>
+
         <form
           action={async () => {
             'use server'

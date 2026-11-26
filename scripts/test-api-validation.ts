@@ -32,6 +32,7 @@ import {
   classYearForPerson,
   isRecentGradYear,
 } from '../src/lib/membership/class-year'
+import { eraseMember, planErasure, collectMemberData, FORMER } from '../src/lib/privacy/member-data'
 import {
   SPOTLIGHT_RUN_DAYS,
   spotlightAgeDays,
@@ -365,6 +366,200 @@ async function run() {
   assert(
     splitSpotlights([], SPOT_NOW).current === null,
     'splitSpotlights: no spotlights at all is an empty slot, not a crash',
+  )
+
+  // ── Member erasure ─────────────────────────────────────────────────────────
+  // The failure this guards against is a collection nobody remembered. The
+  // store has 39 of them and 25 carry a name, an email or an account id, so
+  // the real assertion is a substring sweep of the whole store afterwards.
+
+  const VICTIM_EMAIL = 'leaver@example.com'
+  const VICTIM_ALT = 'leaver.alt@example.com'
+
+  function erasureFixture(): Store {
+    return JSON.parse(
+      JSON.stringify({
+        ...EMPTY_STORE,
+        people: [
+          { id: 'p_leaver', canonicalName: 'Pat Leaver', normalizedName: 'pat leaver' },
+          { id: 'p_other', canonicalName: 'Sam Other', normalizedName: 'sam other' },
+        ],
+        teamMemberships: [{ id: 'tm1', teamId: 't1', personId: 'p_leaver', memberRole: 'alumni' }],
+        personEnrichments: [
+          { id: 'pe1', personId: 'p_leaver', teamId: 't1', email: VICTIM_EMAIL, city: 'Boston', alumniBio: 'A bio' },
+          { id: 'pe2', personId: 'p_other', teamId: 't1', city: 'Philadelphia' },
+        ],
+        accounts: [
+          {
+            id: 'acc_leaver', email: VICTIM_EMAIL, googleSub: 'g1', name: 'Pat Leaver',
+            linkedPersonId: 'p_leaver', teamId: 't1', alternateEmails: [VICTIM_ALT],
+            createdAt: '2026-01-01', updatedAt: '2026-01-01',
+          },
+          {
+            id: 'acc_other', email: 'other@example.com', googleSub: 'g2', name: 'Sam Other',
+            linkedPersonId: 'p_other', teamId: 't1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
+          },
+        ],
+        moments: [
+          { id: 'm1', teamId: 't1', postedByAccountId: 'acc_leaver', postedByPersonId: 'p_leaver', postedByName: 'Pat Leaver', caption: 'Mine', photoUrl: 'u', taggedPersonIds: ['p_other'], status: 'published', createdAt: '2026-01-02' },
+          { id: 'm2', teamId: 't1', postedByAccountId: 'acc_other', postedByName: 'Sam Other', caption: 'Theirs', photoUrl: 'u', taggedPersonIds: ['p_leaver'], status: 'published', createdAt: '2026-01-03' },
+        ],
+        momentComments: [
+          { id: 'c1', momentId: 'm2', teamId: 't1', fromAccountId: 'acc_leaver', fromPersonId: 'p_leaver', fromName: 'Pat Leaver', body: 'Great photo', status: 'published', createdAt: '2026-01-04' },
+          { id: 'c2', momentId: 'm1', teamId: 't1', fromAccountId: 'acc_other', fromName: 'Sam Other', body: 'Nice', status: 'published', createdAt: '2026-01-04' },
+        ],
+        momentReactions: [
+          { id: 'r1', momentId: 'm2', teamId: 't1', fromAccountId: 'acc_leaver', emoji: '👏', createdAt: '2026-01-04' },
+          { id: 'r2', momentId: 'm1', teamId: 't1', fromAccountId: 'acc_other', emoji: '👏', createdAt: '2026-01-04' },
+        ],
+        chatConversations: [
+          { id: 'cv1', teamId: 't1', type: 'direct', memberAccountIds: ['acc_leaver', 'acc_other'], createdByAccountId: 'acc_leaver', createdAt: '2026-01-05' },
+        ],
+        chatMessages: [
+          { id: 'msg1', conversationId: 'cv1', teamId: 't1', fromAccountId: 'acc_leaver', fromName: 'Pat Leaver', body: 'Want to play Saturday?', createdAt: '2026-01-05', readByAccountIds: ['acc_leaver', 'acc_other'] },
+          { id: 'msg2', conversationId: 'cv1', teamId: 't1', fromAccountId: 'acc_other', fromName: 'Sam Other', body: 'Yes', createdAt: '2026-01-05', readByAccountIds: ['acc_leaver'] },
+        ],
+        donations: [
+          { id: 'd1', teamId: 't1', accountId: 'acc_leaver', donorEmail: VICTIM_EMAIL, donorName: 'Pat Leaver', amountCents: 1000, currency: 'usd', stripeCheckoutSessionId: 'cs_1', createdAt: '2026-01-06' },
+        ],
+        careerPosts: [
+          { id: 'cp1', teamId: 't1', kind: 'ask', sector: 'finance', headline: 'Looking', postedByAccountId: 'acc_leaver', postedByName: 'Pat Leaver', contactEmail: VICTIM_EMAIL, status: 'open', createdAt: '2026-01-07', updatedAt: '2026-01-07' },
+        ],
+        openRequests: [
+          { id: 'or1', teamId: 't1', fromAccountId: 'acc_leaver', fromName: 'Pat Leaver', intent: 'round', note: 'In NYC', guestFeesOffered: false, status: 'open', createdAt: '2026-01-08', updatedAt: '2026-01-08' },
+        ],
+        clubhouseGatherings: [
+          { id: 'g1', teamId: 't1', type: 'round', title: 'A round', hostPersonId: 'p_leaver', hostName: 'Pat Leaver', dateText: 'Saturday, June 6, 2027', audience: 'both', status: 'open', createdAt: '2026-01-09' },
+        ],
+        clubhouseGatheringRequests: [
+          { id: 'gr1', gatheringId: 'g1', teamId: 't1', fromAccountId: 'acc_leaver', fromName: 'Pat Leaver', status: 'requested', createdAt: '2026-01-09', updatedAt: '2026-01-09' },
+        ],
+        teamQuestions: [
+          { id: 'q1', askerAccountId: 'acc_other', askerName: 'Sam Other', question: 'Who plays?', createdAt: '2026-01-10', status: 'answered', answers: [{ id: 'a1', responderAccountId: 'acc_leaver', responderName: 'Pat Leaver', body: 'I do', createdAt: '2026-01-10' }] },
+        ],
+        ideaSubmissions: [{ id: 'i1', accountId: 'acc_leaver', name: 'Pat Leaver', email: VICTIM_ALT, message: 'An idea', createdAt: '2026-01-11' }],
+        profileClaimRequests: [
+          { id: 'pc1', teamId: 't1', memberId: 'mb1', personId: 'p_leaver', requesterName: 'Pat Leaver', requesterEmail: VICTIM_EMAIL, requesterAccountId: 'acc_leaver', status: 'approved', createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+        ],
+        notifications: [{ id: 'n1', accountId: 'acc_leaver', type: 'new_member', title: 'Hi', body: 'x', createdAt: '2026-01-12' }],
+        pushSubscriptions: [{ id: 'ps1', accountId: 'acc_leaver', endpoint: 'https://push', keys: { p256dh: 'k', auth: 'k' }, createdAt: '2026-01-12' }],
+        travelHostOffers: [{ id: 'th1', travelStopId: 'ts1', byAccountId: 'acc_leaver', byName: 'Pat Leaver', createdAt: '2026-01-13' }],
+        spotlightNominations: [{ id: 'sn1', nomineeName: 'Sam Other', byAccountId: 'acc_leaver', byName: 'Pat Leaver', createdAt: '2026-01-14' }],
+        alumniSpotlights: [
+          { id: 'sp1', personId: 'p_leaver', name: 'Pat Leaver', blurb: 'About Pat', featuredByAccountId: 'acc_other', featuredAt: '2026-01-15' },
+          { id: 'sp2', personId: 'p_other', name: 'Sam Other', blurb: 'About Sam', featuredByAccountId: 'acc_leaver', featuredAt: '2026-01-16' },
+        ],
+        historyContributions: [{ id: 'h1', teamId: 't1', kind: 'roster', message: 'The 1987 team', accountId: 'acc_leaver', name: 'Pat Leaver', email: VICTIM_EMAIL, status: 'new', createdAt: '2026-01-17', updatedAt: '2026-01-17' }],
+        memorials: [{ id: 'mem1', teamId: 't1', memberId: 'mb9', displayName: 'Someone Else', status: 'pending', requestedByAccountId: 'acc_leaver', requestedByName: 'Pat Leaver', setByEmail: 'x@y.z', createdAt: '2026-01-18', updatedAt: '2026-01-18' }],
+        playerAlumniRequests: [{ id: 'par1', teamId: 't1', alumniPersonId: 'p_other', fromName: 'Pat Leaver', fromEmail: VICTIM_EMAIL, purpose: 'coffee_chat', message: 'Hi', status: 'requested', createdAt: '2026-01-19', updatedAt: '2026-01-19' }],
+      }),
+    ) as Store
+  }
+
+  // The preview and the real run must agree, or a member confirms against
+  // a description of something else.
+  const previewStore = erasureFixture()
+  const preview = planErasure(previewStore, 'acc_leaver')!
+  assert(
+    JSON.stringify(previewStore) === JSON.stringify(erasureFixture()),
+    'erasure: the preview mutates nothing',
+  )
+
+  const live = erasureFixture()
+  const applied = eraseMember(live, 'acc_leaver', false)!
+  assert(
+    JSON.stringify(preview) === JSON.stringify(applied),
+    'erasure: the preview and the real run report exactly the same thing',
+  )
+
+  // The sweep. Name is excluded on purpose: it stays on the Member Book
+  // card, which is Penn's published roster and not theirs to delete.
+  const after = JSON.stringify(live)
+  assert(!after.includes(VICTIM_EMAIL), 'erasure: their email address is nowhere in the store')
+  assert(!after.includes(VICTIM_ALT), 'erasure: an alternate email is nowhere in the store either')
+  assert(!after.includes('acc_leaver'), 'erasure: their account id is nowhere in the store')
+
+  assert(live.accounts.length === 1 && live.accounts[0].id === 'acc_other', 'erasure: the account row is gone')
+  assert(live.personEnrichments.length === 1, 'erasure: their member card is gone, the other one is not')
+  assert(
+    live.people.some(p => p.id === 'p_leaver') && live.teamMemberships.length === 1,
+    'erasure: the Member Book card and roster line survive, so it can be claimed again',
+  )
+
+  const mine = live.moments.find(m => m.id === 'm1')!
+  assert(mine.postedByName === FORMER && !mine.postedByPersonId, 'erasure: their Moment stays, reattributed')
+  const theirs = live.moments.find(m => m.id === 'm2')!
+  assert(!theirs.taggedPersonIds.includes('p_leaver'), 'erasure: their tag comes off other people’s photos')
+  assert(theirs.postedByName === 'Sam Other', 'erasure: a bystander’s Moment is untouched')
+
+  assert(live.momentComments.length === 2, 'erasure: comments stay so threads keep their shape')
+  assert(
+    live.momentComments.find(c => c.id === 'c1')!.fromName === FORMER,
+    'erasure: their comment is reattributed',
+  )
+  assert(live.momentReactions.length === 1, 'erasure: their reactions go')
+
+  const msg = live.chatMessages.find(m => m.id === 'msg1')!
+  assert(
+    msg.body === 'Want to play Saturday?' && msg.fromName === FORMER,
+    'erasure: the other side keeps the conversation, the name comes off it',
+  )
+  assert(
+    !live.chatConversations[0].memberAccountIds.includes('acc_leaver'),
+    'erasure: they come off the conversation member list',
+  )
+  assert(
+    !live.chatMessages.some(m => m.readByAccountIds.includes('acc_leaver')),
+    'erasure: and off the read receipts',
+  )
+
+  assert(
+    live.donations.length === 1 && live.donations[0].amountCents === 1000 && live.donations[0].donorName === FORMER,
+    'erasure: the payment record stays reconcilable with no name on it',
+  )
+  assert(live.careerPosts.length === 0, 'erasure: career posts go, they carry a contact email')
+  assert(live.openRequests.length === 0, 'erasure: travel posts go')
+  assert(live.clubhouseGatheringRequests.length === 0, 'erasure: their RSVP comes off the sheet')
+  assert(
+    live.clubhouseGatherings.length === 1 && live.clubhouseGatherings[0].hostName === FORMER,
+    'erasure: a gathering others RSVP’d to survives without its host',
+  )
+  assert(
+    live.teamQuestions[0].answers[0].responderName === FORMER &&
+      live.teamQuestions[0].askerName === 'Sam Other',
+    'erasure: their answer is reattributed, the asker is left alone',
+  )
+  assert(live.ideaSubmissions.length === 0, 'erasure: an idea matched by alternate email is removed')
+  assert(live.profileClaimRequests.length === 0, 'erasure: the claim request with their email is removed')
+  assert(live.notifications.length === 0 && live.pushSubscriptions.length === 0, 'erasure: bell and push go')
+  assert(live.travelHostOffers.length === 0, 'erasure: host offers go')
+  assert(live.spotlightNominations.length === 0, 'erasure: nominations they filed go')
+  assert(
+    live.alumniSpotlights.length === 1 && live.alumniSpotlights[0].id === 'sp2',
+    'erasure: a spotlight about them goes, one they wrote about someone else stays',
+  )
+  assert(
+    live.alumniSpotlights[0].featuredByAccountId === '',
+    'erasure: their byline comes off the spotlight they wrote',
+  )
+  assert(
+    live.historyContributions![0].message === 'The 1987 team' && live.historyContributions![0].name === FORMER,
+    'erasure: program history stays in the record, unsigned',
+  )
+  assert(live.memorials![0].requestedByName === FORMER, 'erasure: a memorial about someone else keeps its subject')
+  assert(live.playerAlumniRequests.length === 0, 'erasure: private player outreach goes')
+
+  assert(planErasure(erasureFixture(), 'acc_nobody') === null, 'erasure: an unknown account is null, not a crash')
+
+  // Export has to reach the same places the erasure does.
+  const dump = collectMemberData(erasureFixture(), 'acc_leaver')!
+  assert((dump.moments as unknown[]).length === 1, 'export: their Moments are in it')
+  assert((dump.messagesYouSent as unknown[]).length === 1, 'export: only the messages they sent')
+  assert((dump.payments as unknown[]).length === 1, 'export: payments are in it')
+  assert(dump.memberBookCard !== null, 'export: their Member Book card is in it')
+  assert(
+    JSON.stringify(dump).includes(VICTIM_EMAIL),
+    'export: their own email is in their own export, which is the point',
   )
 
   // ── Summary ────────────────────────────────────────────────────────────────

@@ -116,7 +116,11 @@ export default function PrivacyPage() {
           </h2>
           <ul className="list-disc pl-6 space-y-2">
             <li>Edit anything on your member card at any time from your profile.</li>
-            <li>Email <a href="mailto:rtchang@upenn.edu" className="text-[#990000] hover:underline">rtchang@upenn.edu</a> to access, correct, export, or request deletion of your personal data. We will honor these requests within a reasonable time.</li>
+            <li>
+              <a href="/account/privacy" className="text-[#990000] hover:underline">Download everything we hold about you, or delete your account</a>,
+              yourself, from your account settings. Deletion shows you exactly what goes and what stays before you confirm.
+            </li>
+            <li>Or email <a href="mailto:rtchang@upenn.edu" className="text-[#990000] hover:underline">rtchang@upenn.edu</a> to access, correct, export, or request deletion of your personal data, and we will run the same thing for you within a reasonable time.</li>
             <li>Request removal of a pre-claim Member Book entry by emailing us.</li>
             <li>Hide your contact information from other members at any time from your profile settings.</li>
             <li>Cancel optional support at any time from the Support page.</li>

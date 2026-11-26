@@ -97,6 +97,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (fresh) {
         token.accountId = fresh.id
         token.linkedPersonId = fresh.linkedPersonId
+      } else if (known) {
+        // The account row is gone: they deleted themselves, or a founder
+        // erased them on request. Sessions are JWTs with a 30-day life and
+        // no server-side table to revoke, so without this a deleted member
+        // keeps every members-only gate for up to a month — the gates read
+        // these two fields and nothing else. Clearing them here costs no
+        // extra store read, because the lookup above already happened.
+        token.accountId = undefined
+        token.linkedPersonId = undefined
       }
       return token
     },
