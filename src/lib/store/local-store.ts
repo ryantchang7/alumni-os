@@ -592,6 +592,8 @@ export async function writeBackupSnapshot(): Promise<
     /** Metadata only. The snapshot itself is never returned: this value is
      *  spread into an HTTP response by /api/internal/export. */
     blob: { pathname: string; sizeBytes: number; savedAt: string } | null
+    /** Why the off-Redis copy did not land, when it did not. */
+    blobError: string | null
   } | null
 > {
   const redis = getRedis()
@@ -615,14 +617,20 @@ export async function writeBackupSnapshot(): Promise<
   // failure: the in-database copy is the primary, and a blob outage must not
   // turn the nightly backup into a red cron.
   let blob: { pathname: string; sizeBytes: number; savedAt: string } | null = null
+  let blobError: string | null = null
   try {
     const { writeBlobBackup } = await import('./backup-blob')
     blob = await writeBlobBackup(json)
+    // A null here is "not configured", which is fine locally and is not
+    // fine in production. Saying which is the difference between a backup
+    // that is off on purpose and one that has been failing for a week.
+    if (!blob) blobError = 'writeBlobBackup returned null (token or key missing)'
   } catch (e) {
-    console.warn('[backup] off-Redis copy failed:', e instanceof Error ? e.message : e)
+    blobError = e instanceof Error ? e.message : String(e)
+    console.warn('[backup] off-Redis copy failed:', blobError)
   }
 
-  return { key, sizeBytes: Buffer.byteLength(json), savedAt, blob }
+  return { key, sizeBytes: Buffer.byteLength(json), savedAt, blob, blobError }
 }
 
 export async function createTeam(
