@@ -1530,6 +1530,74 @@ function clip(text: string, limit: number): string {
   return `${kept.replace(/[\s,.;:!?-]+$/, '')}…`
 }
 
+// ── A note from Ryan to the whole club ──────────────────────────────────────
+
+/**
+ * The one email in here with no data behind it.
+ *
+ * Everything else the Clubhouse sends is assembled from the store, and the
+ * Sunday digest in particular has no prose slot anywhere in it — so there
+ * was no way to say anything to the club that the store did not already
+ * know. A holiday note, a thank-you, "come post something": none of it had
+ * a channel. This is that channel, and it is deliberately plain: a heading,
+ * some paragraphs, optionally one photo, one button.
+ *
+ * `paragraphs` is escaped and line breaks are preserved, so the composer can
+ * stay a plain textarea and nobody has to write HTML to send a note.
+ */
+export function renderClubNote(input: {
+  subject: string
+  heading: string
+  paragraphs: string[]
+  /** One photo above the text — usually a Moment someone already posted. */
+  imageUrl?: string
+  imageAlt?: string
+  ctaUrl: string
+  ctaLabel?: string
+  /** "Ryan" — signed by a person, because this one is from a person. */
+  signoff?: string
+  clubhouseUrl: string
+  /** Where "turn this off" goes. Community mute, same as the digest. */
+  unsubscribeUrl?: string
+}): { subject: string; html: string } {
+  const body = input.paragraphs
+    .map(t => t.trim())
+    .filter(Boolean)
+    .map(
+      t =>
+        `<p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#3d4a5c;white-space:pre-wrap;">${escapeHtml(
+          t,
+        )}</p>`,
+    )
+    .join('\n    ')
+
+  const photo = input.imageUrl
+    ? `<img src="${encodeURI(input.imageUrl)}" alt="${escapeHtml(
+        input.imageAlt ?? '',
+      )}" width="488" style="display:block;width:100%;max-width:488px;height:auto;border-radius:10px;border:1px solid #e8dec9;margin:0 0 20px 0;" />`
+    : ''
+
+  const inner = `
+    ${photo}
+    <h1 style="margin:6px 0 16px 0;font-family:${SERIF};font-weight:500;font-size:25px;line-height:1.2;color:${NAVY};">
+      ${escapeHtml(input.heading)}
+    </h1>
+    ${body}
+    ${
+      input.signoff
+        ? `<p style="margin:18px 0 22px 0;font-size:14.5px;line-height:1.6;color:${NAVY};">&mdash; ${escapeHtml(
+            input.signoff,
+          )}</p>`
+        : '<div style="height:8px;"></div>'
+    }
+    <p style="margin:0 0 4px 0;">${btn(input.ctaUrl, input.ctaLabel ?? 'Open the Clubhouse')}</p>
+  `
+  return {
+    subject: input.subject,
+    html: shell(inner, input.clubhouseUrl, input.unsubscribeUrl),
+  }
+}
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')

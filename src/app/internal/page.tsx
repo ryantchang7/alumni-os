@@ -9,6 +9,12 @@ const tools = [
     href: '/internal/activity',
   },
   {
+    label: 'A Note to the Club',
+    description:
+      'Write to every member at once. Preview it, send it to yourself, then send it for real.',
+    href: '/internal/club-note',
+  },
+  {
     label: 'Profile Claims',
     description: 'Approve or decline alumni who want to claim their Member Book card.',
     href: '/internal/claims',
