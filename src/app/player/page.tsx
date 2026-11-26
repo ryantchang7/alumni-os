@@ -244,6 +244,53 @@ function SpotlightCard({ spotlight }: { spotlight: AlumniSpotlight }) {
   )
 }
 
+/**
+ * What stands in for the spotlight once it has aged out — for captains and
+ * the founder only.
+ *
+ * The old behaviour was that the newest spotlight stayed in the slot
+ * forever, so the one person who could replace it had no reason to notice
+ * it had gone stale. Now the stale one retires on its own and the only
+ * people who can fix that are the ones who see this.
+ */
+function SpotlightEmptyNudge({ pending }: { pending: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={revealViewport}
+      transition={settle}
+      className="pb-8"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-base font-semibold text-[#0a1628]">This Week&rsquo;s Spotlight</h2>
+        <Link
+          href="/spotlight"
+          className="text-xs font-semibold text-[#990000] hover:underline whitespace-nowrap"
+        >
+          All spotlights &rarr;
+        </Link>
+      </div>
+      <Link
+        href="/spotlight"
+        className="group block bg-white border border-dashed border-[#c8a84b]/70 rounded-xl p-5 hover:border-[#c8a84b] transition-colors"
+      >
+        <p className="text-sm font-semibold text-[#0a1628] leading-snug">
+          Nobody is in the spotlight this week.
+        </p>
+        <p className="text-xs text-[#3a4657] mt-1 leading-relaxed">
+          {pending > 0
+            ? `${pending} nomination${pending === 1 ? '' : 's'} waiting. Pick one and write a few lines.`
+            : 'Pick anyone from the Member Book and write a few lines.'}
+        </p>
+        <span className="text-xs font-semibold text-[#990000] group-hover:underline mt-2 inline-block">
+          Feature someone &rarr;
+        </span>
+      </Link>
+    </motion.div>
+  )
+}
+
 // The one sanctioned count-up in the app — trophy-cabinet stats only.
 // Fires once, ignores prefers-reduced-motion by jumping straight to the
 // target (MotionConfig's reducedMotion="user" only covers motion.*
@@ -533,6 +580,12 @@ function ClubhouseInner() {
     configured: boolean
   } | null>(null)
   const [currentSpotlight, setCurrentSpotlight] = useState<AlumniSpotlight | null>(null)
+  // Only captains and the founder can fill an empty spotlight slot, so only
+  // they are told it is empty. The server decides; this just carries it.
+  const [spotlightAdmin, setSpotlightAdmin] = useState<{ canFeature: boolean; pending: number }>({
+    canFeature: false,
+    pending: 0,
+  })
   const [membersOn, setMembersOn] = useState<number | null>(null)
 
   /**
@@ -631,7 +684,13 @@ function ClubhouseInner() {
 
     fetch('/api/spotlights', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : { spotlight: null }))
-      .then(d => setCurrentSpotlight(d.spotlight ?? null))
+      .then(d => {
+        setCurrentSpotlight(d.spotlight ?? null)
+        setSpotlightAdmin({
+          canFeature: d.canFeature === true,
+          pending: typeof d.pendingNominations === 'number' ? d.pendingNominations : 0,
+        })
+      })
       .catch(() => {})
 
     fetch('/api/clubhouse/activity', { cache: 'no-store' })
@@ -907,7 +966,7 @@ function ClubhouseInner() {
                   <p className="text-[11.5px] text-ink-muted">
                     <span className="font-semibold text-[#0a1628]">{membersOn}</span>
                     {' '}
-                    {membersOn === 1 ? 'alum' : 'alumni'} in the Clubhouse
+                    {membersOn === 1 ? 'member' : 'members'} in the Clubhouse
                     {membersOn < 50 && (
                       <>, help us reach the first 50</>
                     )}
@@ -1017,8 +1076,13 @@ function ClubhouseInner() {
           </div>
         </div>
 
-        {/* Alumni Spotlight compact card, only when one exists */}
-        {currentSpotlight && <SpotlightCard spotlight={currentSpotlight} />}
+        {/* Alumni Spotlight compact card. Once the current one ages out the
+            slot is empty for members and a nudge for whoever can refill it. */}
+        {currentSpotlight ? (
+          <SpotlightCard spotlight={currentSpotlight} />
+        ) : spotlightAdmin.canFeature ? (
+          <SpotlightEmptyNudge pending={spotlightAdmin.pending} />
+        ) : null}
 
         {/* Coming Up in the Clubhouse, moved up so what's HAPPENING this
             week sits near the top of the page, not at the bottom. */}

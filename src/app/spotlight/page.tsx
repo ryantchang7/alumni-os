@@ -4,6 +4,7 @@ import MemberAvatar from '@/components/MemberAvatar'
 import SpotlightNominate from '@/components/SpotlightNominate'
 import FeatureAlumComposer from '@/components/FeatureAlumComposer'
 import type { AlumniSpotlight } from '@/lib/store/types'
+import { splitSpotlights } from '@/lib/spotlight/rotation'
 
 import type { Metadata } from 'next'
 
@@ -52,8 +53,20 @@ export default async function SpotlightPage() {
     .map(p => ({ id: p.id, name: p.canonicalName }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  const current: AlumniSpotlight | null = spotlights[0] ?? null
-  const past: AlumniSpotlight[] = spotlights.slice(1)
+  // A spotlight runs for a fixed window and then retires into the past
+  // list — see @/lib/spotlight/rotation for why the slot is allowed to be
+  // empty rather than showing a month-old feature as "this week's".
+  const { current, past }: { current: AlumniSpotlight | null; past: AlumniSpotlight[] } =
+    splitSpotlights(spotlights)
+
+  // What a captain would pick from next: nominations filed since the last
+  // feature went up. Shown only to the people who can act on them.
+  const lastFeaturedAt = spotlights[0]?.featuredAt ?? ''
+  const pendingNominations = canFeature
+    ? store.spotlightNominations
+        .filter(n => n.createdAt > lastFeaturedAt)
+        .slice(0, 6)
+    : []
 
   return (
     <div className="min-h-screen bg-[#fbf9f6]">
@@ -153,6 +166,41 @@ export default async function SpotlightPage() {
                 </p>
                 <SpotlightNominate />
               </div>
+              {/* Captains and founders see the queue here, because the empty
+                  slot is only empty until one of them fills it. */}
+              {canFeature && (
+                <div className="border-t border-[rgba(180,168,150,0.35)] bg-[#fbf9f6] px-6 sm:px-10 py-6 text-left">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-muted mb-3">
+                    Yours to fill
+                  </p>
+                  {pendingNominations.length > 0 ? (
+                    <>
+                      <p className="text-sm text-[#3a4657] leading-relaxed mb-4">
+                        {pendingNominations.length} nomination
+                        {pendingNominations.length === 1 ? '' : 's'} since the last spotlight.
+                      </p>
+                      <ul className="space-y-2.5 mb-5">
+                        {pendingNominations.map(n => (
+                          <li key={n.id} className="text-sm text-[#3a4657] leading-snug">
+                            <span className="font-semibold text-[#0a1628]">{n.nomineeName}</span>
+                            <span className="text-ink-muted"> &middot; nominated by {n.byName}</span>
+                            {n.reason && (
+                              <span className="block text-[12.5px] text-ink-muted mt-0.5">
+                                &ldquo;{n.reason}&rdquo;
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="text-sm text-[#3a4657] leading-relaxed mb-5">
+                      No nominations waiting. Pick anyone from the Member Book.
+                    </p>
+                  )}
+                  <FeatureAlumComposer members={members} />
+                </div>
+              )}
             </div>
           )}
         </section>

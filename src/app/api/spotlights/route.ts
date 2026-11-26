@@ -1,7 +1,9 @@
 /**
- * GET  /api/spotlights         — returns the current (newest) spotlight.
- *                                Approved members only (consistent with the
- *                                rest of the members-only surfaces).
+ * GET  /api/spotlights         — returns the spotlight that is currently
+ *                                running, or null once it has aged out
+ *                                (see @/lib/spotlight/rotation). Approved
+ *                                members only, consistent with the rest of
+ *                                the members-only surfaces.
  * POST /api/spotlights         — captain/founder features an alum.
  *
  * Body for POST: { personId: string, headline?: string, blurb: string }.
@@ -11,15 +13,33 @@ import { NextResponse } from 'next/server'
 import { createSpotlight, getAccountById, getSpotlights, readStore } from '@/lib/store/local-store'
 import { notifyMany } from '@/lib/notifications/notify'
 import { requireApprovedMember, requireCaptain } from '@/lib/auth/guards'
+import { FOUNDER_EMAILS } from '@/lib/badges'
+import { isCaptainEmailWithOverrides } from '@/lib/captains-runtime'
+import { splitSpotlights } from '@/lib/spotlight/rotation'
 
 export async function GET() {
   // Anonymous visitors get an empty 200, not a 401 — the homepage calls this
   // for everyone, and a red 401 in the console reads as breakage.
   const gate = await requireApprovedMember()
-  if (!gate.ok) return NextResponse.json({ spotlight: null })
-  const spotlights = await getSpotlights()
-  const current = spotlights[0] ?? null
-  return NextResponse.json({ spotlight: current })
+  if (!gate.ok) return NextResponse.json({ spotlight: null, canFeature: false, pendingNominations: 0 })
+
+  const [spotlights, store] = await Promise.all([getSpotlights(), readStore()])
+  const { current } = splitSpotlights(spotlights)
+
+  // The empty slot is only actionable by the people who can fill it, so the
+  // nudge that replaces the card on /player is theirs alone to see.
+  const canFeature =
+    FOUNDER_EMAILS.has(gate.email) ||
+    isCaptainEmailWithOverrides(gate.email, 'penn-mens-golf', store.accounts)
+
+  // Nominations that arrived after the last feature — what a captain would
+  // actually pick from. Count only; the names live on /spotlight.
+  const lastFeaturedAt = spotlights[0]?.featuredAt ?? ''
+  const pendingNominations = canFeature
+    ? store.spotlightNominations.filter(n => n.createdAt > lastFeaturedAt).length
+    : 0
+
+  return NextResponse.json({ spotlight: current, canFeature, pendingNominations })
 }
 
 export async function POST(request: Request) {

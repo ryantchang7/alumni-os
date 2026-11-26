@@ -10,6 +10,7 @@ import { auth } from '@/auth'
 import { readStore, getTeamBySlug, getRecentTeamNewsItems } from '@/lib/store/local-store'
 import { findBookEntryForTeamStorePerson } from '@/lib/member-book/bridge'
 import { usEasternToday } from '@/lib/us-date'
+import { isPastGathering } from '@/lib/gatherings/date'
 
 const TEAM_SLUG = 'penn-mens-golf'
 const RECENT_DAYS = 30
@@ -52,14 +53,30 @@ interface OnTheLoopMember {
   note?: string
 }
 
-// Helper: is this trip currently active? A trip with no endDate is treated
-// as "active until cleared." A trip with no startDate is treated as
-// "starting now." Compared in US Eastern — endDate is a member-local
+// How long a trip with no end date is believed. "In NYC from the 5th" with
+// no return date used to mean "traveling right now" forever, and On the
+// Loop is the one strip on /player that claims to be live.
+const OPEN_ENDED_TRIP_DAYS = 21
+
+// Helper: is this trip currently active? A trip with no startDate is treated
+// as "starting now." Compared in US Eastern — endDate is a member-local
 // calendar date and UTC "today" hid trips hours early in the evening.
-function tripIsActive(t: { startDate?: string; endDate?: string }): boolean {
+function tripIsActive(t: {
+  startDate?: string
+  endDate?: string
+  /** When the post itself was written, for a trip that names no dates. */
+  postedAt?: string
+}): boolean {
   const today = usEasternToday()
-  if (t.endDate && t.endDate < today) return false
-  return true
+  if (t.endDate) return t.endDate >= today
+  // No end date: believed for a few weeks from when it started, or from when
+  // it was posted if it names no dates at all. Past that it is an old post,
+  // not somebody in town. Nothing to age it against means it stays — a
+  // legacy `inTown` row has no posting date and someone typed a city on
+  // purpose.
+  const from = Date.parse(t.startDate ?? t.postedAt ?? '')
+  if (Number.isNaN(from)) return true
+  return Date.now() - from <= OPEN_ENDED_TRIP_DAYS * 24 * 60 * 60 * 1000
 }
 
 export async function GET() {
@@ -104,8 +121,13 @@ export async function GET() {
       (interestedByGathering.get(r.gatheringId) ?? 0) + 1,
     )
   }
+  // `status === 'open'` is not the same as "has not happened yet": nothing
+  // closes a gathering once its date passes, so August rounds were still
+  // counted in `openGatherings` and `upcomingRsvps` in November. Every other
+  // surface in the app already filters with isPastGathering; this one did
+  // not. Undatable gatherings ("Championship Weekend") stay, by design.
   const upcoming: UpcomingGathering[] = store.clubhouseGatherings
-    .filter((g) => g.teamId === team.id && g.status === 'open')
+    .filter((g) => g.teamId === team.id && g.status === 'open' && !isPastGathering(g))
     .map((g) => ({
       id: g.id,
       type: g.type,
@@ -148,7 +170,7 @@ export async function GET() {
   for (const r of store.openRequests ?? []) {
     if (r.teamId !== team.id) continue
     if (r.status !== 'open') continue
-    if (r.endDate && r.endDate < usEasternToday()) continue
+    if (!tripIsActive({ startDate: r.startDate, endDate: r.endDate, postedAt: r.createdAt })) continue
     const personId = r.fromPersonId
     if (!personId || seenLoopPersons.has(personId)) continue
     const person = store.people.find((p) => p.id === personId)

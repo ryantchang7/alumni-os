@@ -32,6 +32,12 @@ import {
   classYearForPerson,
   isRecentGradYear,
 } from '../src/lib/membership/class-year'
+import {
+  SPOTLIGHT_RUN_DAYS,
+  spotlightAgeDays,
+  spotlightIsCurrent,
+  splitSpotlights,
+} from '../src/lib/spotlight/rotation'
 
 const EMPTY_STORE: Store = {
   teams: [],
@@ -303,6 +309,62 @@ async function run() {
   assert(
     classYearForPerson(twoPrograms, 'nobody', NOW) === null,
     'classYearForPerson: a person with no memberships gives null',
+  )
+
+  // ── Spotlight rotation ─────────────────────────────────────────────────────
+  // The bug this closes: the newest row was the current spotlight forever,
+  // so one alum sat under "This week's spotlight" for three weeks.
+
+  const SPOT_NOW = Date.parse('2026-11-25T12:00:00.000Z')
+  const daysAgo = (n: number) =>
+    new Date(SPOT_NOW - n * 24 * 60 * 60 * 1000).toISOString()
+
+  assert(
+    spotlightIsCurrent(daysAgo(0), SPOT_NOW),
+    'spotlight: one posted today is current',
+  )
+  assert(
+    spotlightIsCurrent(daysAgo(SPOTLIGHT_RUN_DAYS), SPOT_NOW),
+    'spotlight: the last day of the run is still current',
+  )
+  assert(
+    !spotlightIsCurrent(daysAgo(SPOTLIGHT_RUN_DAYS + 1), SPOT_NOW),
+    'spotlight: a day past the run is not current',
+  )
+  assert(
+    !spotlightIsCurrent(daysAgo(21), SPOT_NOW),
+    'spotlight: three weeks old is not current (the actual bug)',
+  )
+  assert(
+    spotlightIsCurrent('not a date', SPOT_NOW),
+    'spotlight: an unreadable date fails toward showing it',
+  )
+  assert(
+    spotlightAgeDays(daysAgo(12), SPOT_NOW) === 12,
+    'spotlight: age in days is reported',
+  )
+  assert(
+    spotlightAgeDays('nonsense', SPOT_NOW) === null,
+    'spotlight: an unreadable date has no age',
+  )
+
+  const fresh = { featuredAt: daysAgo(2) }
+  const stale = { featuredAt: daysAgo(30) }
+  const older = { featuredAt: daysAgo(60) }
+
+  const liveSplit = splitSpotlights([fresh, stale, older], SPOT_NOW)
+  assert(liveSplit.current === fresh, 'splitSpotlights: a fresh head is current')
+  assert(liveSplit.past.length === 2, 'splitSpotlights: the rest are past')
+
+  const staleSplit = splitSpotlights([stale, older], SPOT_NOW)
+  assert(staleSplit.current === null, 'splitSpotlights: a stale head leaves the slot empty')
+  assert(
+    staleSplit.past.length === 2 && staleSplit.past[0] === stale,
+    'splitSpotlights: the stale one retires into the past list, it is not deleted',
+  )
+  assert(
+    splitSpotlights([], SPOT_NOW).current === null,
+    'splitSpotlights: no spotlights at all is an empty slot, not a crash',
   )
 
   // ── Summary ────────────────────────────────────────────────────────────────
