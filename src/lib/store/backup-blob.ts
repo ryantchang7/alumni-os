@@ -35,10 +35,14 @@ const ALGO = 'aes-256-gcm'
 const IV_BYTES = 12
 const TAG_BYTES = 16
 
+/** Which lock the store actually supports. See writeBlobBackup. */
+export type BlobAccess = 'private' | 'public'
+
 export interface BlobBackupResult {
   pathname: string
   sizeBytes: number
   savedAt: string
+  access: BlobAccess
 }
 
 function readKey(): Buffer | null {
@@ -97,14 +101,46 @@ export async function writeBlobBackup(
   const pathname = `${PREFIX}${savedAt.replace(/[:.]/g, '-')}.bin`
   const payload = encryptSnapshot(storeJson, key)
 
-  await put(pathname, payload, {
-    access: 'private',
-    addRandomSuffix: false,
+  /**
+   * Private access if the store allows it, otherwise public with an
+   * unguessable name.
+   *
+   * This project's Blob store was created public, and `put` with
+   * access: 'private' is refused outright: "Cannot use private access on a
+   * public store." For a week that error was caught, logged to a Vercel
+   * log nobody reads, and reported as a null, so the nightly job looked
+   * like it was working and zero snapshots existed.
+   *
+   * The fallback is safe because the bytes are AES-256-GCM ciphertext and
+   * the key never goes near the blob store, which was always the real
+   * protection; private access was the second lock, not the first. What it
+   * cannot keep is a guessable path, so the fallback turns on
+   * addRandomSuffix: a public store plus `store-backups/<timestamp>.bin`
+   * would let anyone who knows the hostname pull the ciphertext down and
+   * work on it offline. The hostname is public already: it is on every
+   * photo in the Member Book.
+   *
+   * Making the store private in the Vercel dashboard removes the fallback
+   * automatically, with no code change.
+   */
+  const common = {
     contentType: 'application/octet-stream',
     // A backup that a CDN is still serving after it was pruned is not
     // pruned. These are read by hand, perhaps twice a year.
     cacheControlMaxAge: 0,
-  })
+  } as const
+
+  let access: BlobAccess = 'private'
+  let landedAt = pathname
+  try {
+    await put(pathname, payload, { ...common, access: 'private', addRandomSuffix: false })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/private access on a public store/i.test(msg)) throw e
+    access = 'public'
+    const res = await put(pathname, payload, { ...common, access: 'public', addRandomSuffix: true })
+    landedAt = res.pathname
+  }
 
   // Prune oldest first. Pathnames sort chronologically because the
   // timestamp is ISO-8601 with fixed-width fields.
@@ -120,7 +156,7 @@ export async function writeBlobBackup(
     // that already landed.
   }
 
-  return { pathname, sizeBytes: payload.length, savedAt }
+  return { pathname: landedAt, sizeBytes: payload.length, savedAt, access }
 }
 
 export interface BackupHealth {
@@ -128,6 +164,9 @@ export interface BackupHealth {
   /** Why it is not configured, when it is not. */
   reason?: string
   count: number
+  /** 'public' means the store refused private access; the bytes are still
+   *  AES-256-GCM and the path carries a random suffix. */
+  access?: BlobAccess
   newest?: { pathname: string; sizeBytes: number; uploadedAt: string; ageHours: number }
   oldest?: { pathname: string; uploadedAt: string }
   /** Only when a verify was asked for: proof the newest one reads back. */
@@ -190,8 +229,15 @@ export async function inspectBlobBackups(verify = false): Promise<BackupHealth> 
   if (!verify) return health
 
   try {
-    // `access` is required, and these are written with access: 'private'.
-    const res = await get(newest.pathname, { access: 'private' })
+    // Written private where the store allows it and public where it does
+    // not, so a reader that assumes one mode fails on half the stores.
+    // Which one answers is also the honest report of what the store is.
+    let res = await get(newest.pathname, { access: 'private' }).catch(() => null)
+    health.access = 'private'
+    if (!res) {
+      res = await get(newest.pathname, { access: 'public' })
+      health.access = 'public'
+    }
     if (!res || res.statusCode !== 200) {
       throw new Error(`Blob read returned ${res?.statusCode ?? 'nothing'}`)
     }

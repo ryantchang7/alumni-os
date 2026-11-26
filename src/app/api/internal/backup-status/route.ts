@@ -31,8 +31,12 @@ export async function GET(request: NextRequest) {
   else if (health.verified?.ok === false) summary = `The newest snapshot did NOT open: ${health.verified.error}`
   else if (health.verified?.ok) {
     summary =
-      `Verified. ${health.count} snapshots, newest ${health.newest!.ageHours}h old, ` +
-      `decrypts to ${health.verified.people} people and ${health.verified.accounts} accounts.`
+      `Verified. ${health.count} snapshots on a ${health.access} store, newest ` +
+      `${health.newest!.ageHours}h old, decrypts to ${health.verified.people} people ` +
+      `and ${health.verified.accounts} accounts.` +
+      (health.access === 'public'
+        ? ' The store refuses private access, so these are encrypted bytes at an unguessable public path.'
+        : '')
   } else {
     summary = `${health.count} snapshots, newest ${health.newest!.ageHours}h old. Add ?verify=1 to prove it opens.`
   }
