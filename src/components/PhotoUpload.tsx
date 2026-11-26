@@ -308,7 +308,8 @@ export default function PhotoUpload({
 
   return (
     <div className="space-y-2">
-      <label className="block text-xs font-medium text-[#3a4657]">{label}</label>
+      {/* An empty label means the caller already labelled the field. */}
+      {label && <label className="block text-xs font-medium text-[#3a4657]">{label}</label>}
 
       <div
         className="flex items-start gap-4 flex-wrap"

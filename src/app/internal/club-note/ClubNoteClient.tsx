@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Eye, Send, Users } from 'lucide-react'
+import PhotoUpload from '@/components/PhotoUpload'
 
 interface MomentPhoto {
   id: string
@@ -171,40 +172,53 @@ export default function ClubNoteClient() {
             />
           </Field>
 
-          <Field label="Photo" hint="Optional. Pick one you have already posted, or paste an https URL.">
-            <div className="space-y-3">
+          <Field
+            label="Photo"
+            hint="Optional. It sits at the top of the email itself, not as an attachment. Upload one from your phone or computer, reuse something already posted, or paste a URL."
+          >
+            <div className="space-y-4">
+              {/* The same uploader the rest of the site uses: file picker,
+                  camera on a phone, and the URL box as a fallback. No crop
+                  step, because an emailed photo is usually already framed
+                  and the template scales whatever shape it gets. */}
+              <PhotoUpload
+                value={imageUrl}
+                onChange={setImageUrl}
+                label=""
+                shape="wide"
+                skipCropper
+              />
               {moments.length > 0 && (
-                <div className="flex gap-2.5 overflow-x-auto pb-1">
-                  {moments.map(m => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setImageUrl(m.photoUrl)
-                        setImageAlt(m.caption.slice(0, 120))
-                      }}
-                      className={`flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border-2 transition-colors ${
-                        imageUrl === m.photoUrl ? 'border-[#c8a84b]' : 'border-transparent'
-                      }`}
-                      title={m.caption || m.postedByName}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.photoUrl} alt="" className="w-full h-full object-cover" />
-                    </button>
-                  ))}
+                <div>
+                  <p className="text-[11px] text-ink-muted mb-2">
+                    Or reuse one already on the wall:
+                  </p>
+                  <div className="flex gap-2.5 overflow-x-auto pb-1">
+                    {moments.map(m => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setImageUrl(m.photoUrl)
+                          setImageAlt(m.caption.slice(0, 120))
+                        }}
+                        className={`flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border-2 transition-colors ${
+                          imageUrl === m.photoUrl ? 'border-[#c8a84b]' : 'border-transparent'
+                        }`}
+                        title={m.caption || m.postedByName}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={m.photoUrl} alt="" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
-              <input
-                value={imageUrl}
-                onChange={e => setImageUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full border border-[rgba(180,168,150,0.5)] rounded-lg px-3.5 py-2.5 text-sm bg-white"
-              />
               {imageUrl && (
                 <input
                   value={imageAlt}
                   onChange={e => setImageAlt(e.target.value)}
-                  placeholder="What the photo shows, for anyone who cannot see it"
+                  placeholder="What the photo shows, for anyone whose email blocks images"
                   className="w-full border border-[rgba(180,168,150,0.5)] rounded-lg px-3.5 py-2.5 text-sm bg-white"
                 />
               )}
