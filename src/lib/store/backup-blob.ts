@@ -122,3 +122,91 @@ export async function writeBlobBackup(
 
   return { pathname, sizeBytes: payload.length, savedAt }
 }
+
+export interface BackupHealth {
+  configured: boolean
+  /** Why it is not configured, when it is not. */
+  reason?: string
+  count: number
+  newest?: { pathname: string; sizeBytes: number; uploadedAt: string; ageHours: number }
+  oldest?: { pathname: string; uploadedAt: string }
+  /** Only when a verify was asked for: proof the newest one reads back. */
+  verified?: {
+    ok: boolean
+    error?: string
+    plaintextBytes?: number
+    people?: number
+    accounts?: number
+    teamMemberships?: number
+  }
+}
+
+/**
+ * Is there a backup, and does it actually open?
+ *
+ * A backup nobody has ever read back is a rumour. The nightly cron writes
+ * these and reports success, but success there only means `put` returned —
+ * it says nothing about whether the bytes decrypt, which is the only
+ * question that matters on the day it is needed. `verify` decrypts the
+ * newest one and reports counts, never contents.
+ *
+ * Listing is cheap. Verifying downloads a snapshot, so it is opt-in.
+ */
+export async function inspectBlobBackups(verify = false): Promise<BackupHealth> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return { configured: false, reason: 'BLOB_READ_WRITE_TOKEN is not set', count: 0 }
+  }
+  const key = readKey()
+  if (!key) {
+    return {
+      configured: false,
+      reason: 'BACKUP_ENCRYPTION_KEY is missing or is not 32 bytes of hex',
+      count: 0,
+    }
+  }
+
+  const { list, get } = await import('@vercel/blob')
+  const { blobs } = await list({ prefix: PREFIX })
+  const sorted = [...blobs].sort((a, b) => (a.pathname < b.pathname ? 1 : -1))
+  if (sorted.length === 0) {
+    return { configured: true, count: 0, reason: 'No snapshots written yet' }
+  }
+
+  const newest = sorted[0]
+  const health: BackupHealth = {
+    configured: true,
+    count: sorted.length,
+    newest: {
+      pathname: newest.pathname,
+      sizeBytes: newest.size,
+      uploadedAt: newest.uploadedAt.toISOString(),
+      ageHours: Math.round((Date.now() - newest.uploadedAt.getTime()) / 36e5),
+    },
+    oldest: {
+      pathname: sorted[sorted.length - 1].pathname,
+      uploadedAt: sorted[sorted.length - 1].uploadedAt.toISOString(),
+    },
+  }
+  if (!verify) return health
+
+  try {
+    // `access` is required, and these are written with access: 'private'.
+    const res = await get(newest.pathname, { access: 'private' })
+    if (!res || res.statusCode !== 200) {
+      throw new Error(`Blob read returned ${res?.statusCode ?? 'nothing'}`)
+    }
+    const sealed = Buffer.from(await new Response(res.stream).arrayBuffer())
+    const json = decryptSnapshot(sealed, key)
+    const parsed = JSON.parse(json) as Record<string, unknown[]>
+    health.verified = {
+      ok: true,
+      plaintextBytes: Buffer.byteLength(json),
+      people: parsed.people?.length ?? 0,
+      accounts: parsed.accounts?.length ?? 0,
+      teamMemberships: parsed.teamMemberships?.length ?? 0,
+    }
+  } catch (e) {
+    health.verified = { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+  return health
+}

@@ -127,7 +127,8 @@ async function main(): Promise<void> {
   }
 
   const key = keyOrDie()
-  const res = await get(wanted.pathname, {})
+  // Required by @vercel/blob, and these snapshots are written private.
+  const res = await get(wanted.pathname, { access: 'private' })
   if (!res || res.statusCode !== 200) {
     console.error(`Could not read ${wanted.pathname} (status ${res?.statusCode ?? 'none'}).`)
     process.exit(1)

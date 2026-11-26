@@ -85,6 +85,14 @@ const tools = [
 export default async function InternalPage() {
   await requireFounderOr404()
 
+  // Cheap: a blob listing, no download, and only a founder ever loads this
+  // page. The point is that "are the backups real" stops being a question
+  // you have to remember to ask from a laptop with the tokens on it.
+  const { inspectBlobBackups } = await import('@/lib/store/backup-blob')
+  const backups = await inspectBlobBackups(false).catch(() => null)
+  const backupOk = !!backups?.configured && (backups?.count ?? 0) > 0
+  const backupStale = backupOk && (backups!.newest!.ageHours ?? 0) > 48
+
   return (
     <div className="min-h-screen bg-[#fbf9f6]">
       <div className="bg-[#0a1628] px-8 pt-10 pb-14">
@@ -103,6 +111,40 @@ export default async function InternalPage() {
             className="bg-white border border-[rgba(180,168,150,0.35)] rounded-xl p-6"
             style={{ boxShadow: '0 1px 3px rgba(10,22,40,0.06), 0 4px 12px rgba(10,22,40,0.04)' }}
           >
+            <div
+              className={`mb-5 rounded-lg border px-4 py-3 flex items-start justify-between gap-4 flex-wrap ${
+                !backupOk || backupStale
+                  ? 'border-[#990000]/35 bg-[#990000]/[0.04]'
+                  : 'border-[rgba(180,168,150,0.35)] bg-[#fbf9f6]'
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-muted mb-1">
+                  Off-Redis backups
+                </p>
+                <p className="text-[13px] text-[#0a1628] leading-snug">
+                  {!backups
+                    ? 'Could not reach the blob store to check.'
+                    : !backups.configured
+                      ? `Off: ${backups.reason}.`
+                      : backups.count === 0
+                        ? 'Configured, but nothing has been written yet.'
+                        : `${backups.count} encrypted snapshots, newest ${backups.newest!.ageHours}h old.`}
+                </p>
+                {backupStale && (
+                  <p className="text-[12px] text-[#990000] mt-1">
+                    The nightly cron runs at 08:00 UTC. Older than two days means it is not running.
+                  </p>
+                )}
+              </div>
+              <a
+                href="/api/internal/backup-status?verify=1"
+                className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#990000] hover:underline whitespace-nowrap"
+              >
+                Decrypt the newest &rarr;
+              </a>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {tools.map(tool => (
                 <Link
