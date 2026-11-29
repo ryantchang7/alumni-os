@@ -346,11 +346,17 @@ export default function SupportClient({ status, recentEligible = true }: Props) 
         {/* Tier cards. The reduced tier is dropped entirely for anyone it is
             not for, rather than shown and then refused, and it disappears
             until its Stripe price exists. The column count follows the
-            number actually shown so no card is left alone in a row. */}
+            number actually shown so no card is left alone in a row.
+
+            Four across waits for xl, not lg. At 1200px a quarter of the row
+            leaves about 190px inside the card padding, which is narrower than
+            the "Supporting Member" badge pill, so the pill was being clipped
+            by the card's own overflow-hidden and the price was wrapping away
+            from "/ month". Two roomy cards beat four cramped ones. */}
         <div
           className={`grid grid-cols-1 gap-6 ${
             visibleTiers.length === 4
-              ? 'md:grid-cols-2 lg:grid-cols-4'
+              ? 'md:grid-cols-2 xl:grid-cols-4'
               : 'md:grid-cols-3'
           }`}
         >
@@ -401,7 +407,7 @@ export default function SupportClient({ status, recentEligible = true }: Props) 
                     >
                       ${tier.price}
                     </p>
-                    <p className="text-ink-muted text-base">/ month</p>
+                    <p className="text-ink-muted text-base whitespace-nowrap">/ month</p>
                   </div>
                   <p className="text-[13.5px] text-[#3d4a5c] leading-relaxed mb-5">
                     {tier.tagline}

@@ -31,6 +31,11 @@ export default function MemberBadges({ badges, size = 'sm', iconOnly = false }: 
   const text = size === 'sm' ? 'text-[10px]' : 'text-[11px]'
   // Slightly larger icons for the "earned insignia" feel
   const iconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5'
+  // 'sm' sits inline beside a name, where a wrapped pill would look broken,
+  // so it stays on one line. 'md' is used on its own row inside cards that
+  // can be narrower than the label ("Supporting Member" at 0.08em tracking),
+  // and a clipped badge is worse than a two-line one.
+  const flow = size === 'sm' ? 'whitespace-nowrap' : 'max-w-full'
 
   return (
     <span className="inline-flex items-center gap-1 flex-wrap">
@@ -43,7 +48,7 @@ export default function MemberBadges({ badges, size = 'sm', iconOnly = false }: 
             key={b}
             title={meta.tooltip}
             aria-label={meta.tooltip}
-            className={`${padding} ${text} ${meta.className} rounded-full inline-flex items-center gap-1 font-semibold uppercase tracking-[0.08em] whitespace-nowrap`}
+            className={`${padding} ${text} ${meta.className} ${flow} rounded-full inline-flex items-center gap-1 font-semibold uppercase tracking-[0.08em]`}
             style={meta.glow ? meta.glow : undefined}
           >
             {Icon ? <Icon className={iconSize} /> : null}
